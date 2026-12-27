@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/client/api';
 import { useTask } from '@/lib/client/hooks';
 import { normalizePhone } from '@/src/phone';
@@ -9,8 +9,12 @@ import { ErrorNote } from './Feedback';
 
 // Controls of the local stand in for Sent: switch the RCS agent, make the next RCS attempt fail, and answer as the recipient. They call /api/demo/*, which
 // exists only when DEMO_CONTROLS is true and SENT_BASE_URL points at the mock. The presentation view leaves them out.
-export function DevTools({ chips, onChanged }: { chips: string[]; onChanged: () => void }) {
-  const [agent, setAgent] = useState<'capable' | 'unavailable'>('capable');
+export function DevTools({ chips, account, onChanged }: { chips: string[]; account: 'capable' | 'unavailable' | null; onChanged: () => void }) {
+  // The radio shows what GET /v3/channels reports, so a reload or a second tab never shows the other mode than the account is in.
+  const [agent, setAgent] = useState<'capable' | 'unavailable'>(account ?? 'capable');
+  useEffect(() => {
+    if (account !== null) setAgent(account);
+  }, [account]);
   const [from, setFrom] = useState('+12125550142');
   const [text, setText] = useState('');
   const mode = useTask();
@@ -33,8 +37,12 @@ export function DevTools({ chips, onChanged }: { chips: string[]; onChanged: () 
             { value: 'unavailable', label: 'Not set up', hint: 'GET /v3/channels reports rcs as null' },
           ]}
           onChange={(next) => {
+            const before = agent;
             setAgent(next);
-            void mode.run(() => post('/api/demo/mode', { rcs: next })).then(onChanged);
+            void mode.run(() => post('/api/demo/mode', { rcs: next })).then((result) => {
+              if (!result.ok) setAgent(account ?? before);
+              onChanged();
+            });
           }}
         />
         <div className="actions">

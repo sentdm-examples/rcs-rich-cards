@@ -1,7 +1,7 @@
 'use client';
 
 import type { TimelineItem } from '@/lib/client/types';
-import { channelName, dollars, formatPhone, formatTime } from '@/lib/client/format';
+import { channelName, dollars, formatPhone, formatTime, whyText } from '@/lib/client/format';
 import { useTask } from '@/lib/client/hooks';
 import { api } from '@/lib/client/api';
 import { RouteChip, StatusChip } from './Chips';
@@ -13,6 +13,7 @@ function Item({ item, onChanged }: { item: TimelineItem; onChanged: () => void }
   const retry = useTask();
   const check = useTask();
   const route = item.attempts.length > 1 ? `${item.attempts.map(channelName).join(' then ')}` : null;
+  const why = whyText(item.reason, item.help);
 
   return (
     <li className="tl-item" data-testid="timeline-item" data-route={item.route} data-status={item.status}>
@@ -38,10 +39,10 @@ function Item({ item, onChanged }: { item: TimelineItem; onChanged: () => void }
         )}
         {item.reasonCode && <span className="code-chip">{item.reasonCode}</span>}
       </div>
-      {(item.reason || item.help) && (
+      {(why.reason || why.help) && (
         <p className="msg-why">
-          {item.reason}
-          {item.help && <span className="muted"> {item.help}</span>}
+          {why.reason}
+          {why.help && why.reason ? <span className="muted"> {why.help}</span> : why.help}
         </p>
       )}
       {item.body && (

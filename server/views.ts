@@ -2,6 +2,7 @@ import type { CapabilityView, RecipientView, ReplyRow, RouteLabel, StateView, Te
 import { type Capability, expectedRoute, type Recipient } from '../src/capability.ts';
 import type { ChannelMode } from '../src/compose.ts';
 import { reasonHelp } from '../src/errors.ts';
+import { isOptInText } from '../src/replies.ts';
 import type { MessageRecord, SendRecord, Store, TemplateRecord } from '../src/store.ts';
 
 export const LIST_LIMIT = 100;
@@ -108,6 +109,7 @@ export async function stateView(store: Store): Promise<StateView> {
     actionLabel: reply.actionLabel,
     via: reply.via,
     optOut: reply.optOut,
+    optIn: isOptInText(reply.text),
   }));
   return { templates: templates.map(templateRow), timeline: timeline.slice(0, LIST_LIMIT), replies: replyRows };
 }

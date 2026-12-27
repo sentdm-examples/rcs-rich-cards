@@ -23,6 +23,7 @@ export function Console({ present }: { present: boolean }) {
   const state = useLoad<StateView>('/api/state', 2000);
   const [capability, setCapability] = useState<CapabilityView | null>(null);
   const [capabilityBusy, setCapabilityBusy] = useState(false);
+  const [capabilityFailed, setCapabilityFailed] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => exampleDraft('reminder'));
   const [overrides, setOverrides] = useState<Record<string, string>>({});
 
@@ -36,8 +37,10 @@ export function Console({ present }: { present: boolean }) {
     setCapabilityBusy(true);
     try {
       setCapability(await api<CapabilityView>(force ? '/api/channels?refresh=1' : '/api/channels'));
+      setCapabilityFailed(false);
     } catch {
-      // A failed read leaves the panel as it was. A 401 has already sent the browser to the sign in page.
+      // A failed read leaves the panel as it was, and the page says so. A 401 has already sent the browser to the sign in page.
+      setCapabilityFailed(true);
     } finally {
       setCapabilityBusy(false);
     }
@@ -70,6 +73,15 @@ export function Console({ present }: { present: boolean }) {
           </div>
         </section>
 
+        {(state.error !== null || capabilityFailed) && (
+          <div className="band pad">
+            <p className="notice" role="status" data-testid="refresh-note">
+              <strong>The page could not refresh.</strong>
+              <span>It shows the last answer it had and tries again every few seconds.</span>
+            </p>
+          </div>
+        )}
+
         <div className="console">
           <section className="panel" aria-labelledby="compose-title" data-testid="compose">
             <h2 id="compose-title">Compose</h2>
@@ -96,6 +108,7 @@ export function Console({ present }: { present: boolean }) {
           <div className="band pad">
             <DevTools
               chips={chips}
+              account={capability === null || capability.error ? null : capability.rcs.state === 'missing' ? 'unavailable' : 'capable'}
               onChanged={() => {
                 void state.reload();
                 void readCapability(true);

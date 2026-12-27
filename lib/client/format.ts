@@ -19,4 +19,11 @@ export function formatPhone(phone: string): string {
 
 export const dollars = (value: number): string => `$${value.toFixed(value < 0.01 ? 4 : 3).replace(/0+$/, '').replace(/\.$/, '')}`;
 
+// What Sent says went wrong, followed by what to do about it. Sent's reason and the help for its code can say the same thing, and then it is shown once.
+export function whyText(reason: string | null, help: string | null): { reason: string | null; help: string | null } {
+  const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (reason && help && plain(help).startsWith(plain(reason))) return { reason: null, help };
+  return { reason, help };
+}
+
 export const channelName = (channel: string): string => (channel === 'rcs' ? 'RCS' : channel === 'sms' ? 'SMS' : channel === 'mms' ? 'MMS' : channel === 'whatsapp' ? 'WhatsApp' : 'Not chosen yet');

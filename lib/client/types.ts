@@ -94,6 +94,8 @@ export interface ReplyRow {
   actionLabel: string | null;
   via: 'label' | 'keyword' | null;
   optOut: boolean;
+  // The text was START or another word that opts a number back in.
+  optIn: boolean;
 }
 
 export interface StateView {

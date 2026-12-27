@@ -39,8 +39,9 @@ test('the channels panel follows the agent when it becomes active, and the devel
   await setAgent('unavailable');
   await openConsole(page);
   await expect(page.getByTestId('rcs-state')).toHaveText('Not set up', within(20_000));
-  // The radio group of the developer tools starts on Active, so switching to Active again needs a switch away first.
-  await page.getByRole('radio', { name: /^Not set up/ }).check();
+  // The developer tools show the mode the account is really in, also after a reload.
+  await expect(page.getByRole('radio', { name: /^Not set up/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /^Active/ })).not.toBeChecked();
   await page.getByRole('radio', { name: /^Active/ }).check();
   await expect(page.getByTestId('rcs-state')).toHaveText('ACTIVE', within(20_000));
   await expect(page.getByTestId('rcs-headline')).toContainText('The RCS agent is active');

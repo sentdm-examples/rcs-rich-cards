@@ -117,8 +117,8 @@ export function SendPanel({ message, hasErrors, names, values, onValues, templat
           ) : (
             <>
               <p className="muted">{message.kind === 'card' ? 'This card' : 'This carousel'} is not a template in Sent yet. Sent reviews a template for each channel before it can be sent.</p>
-              <button type="button" className="btn btn-primary" onClick={() => void createTemplate()} disabled={hasErrors || publish.pending} data-testid="create-template">
-                {sandbox ? 'Check the template with Sent' : 'Create the template and submit it for review'}
+              <button type="button" className="btn btn-primary" onClick={() => void createTemplate()} disabled={hasErrors || publish.pending} aria-busy={publish.pending} data-testid="create-template">
+                {publish.pending ? (sandbox ? 'Checking the template' : 'Creating the template') : sandbox ? 'Check the template with Sent' : 'Create the template and submit it for review'}
               </button>
               {hasErrors && <small className="muted">Fix the errors above first.</small>}
             </>
@@ -156,8 +156,8 @@ export function SendPanel({ message, hasErrors, names, values, onValues, templat
         )}
 
         <div className="form-foot">
-          <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={!canSend} data-testid="send">
-            {message.kind === 'card' ? 'Send the card' : 'Send the carousel'}
+          <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={!canSend} aria-busy={send.pending} data-testid="send">
+            {send.pending ? 'Sending' : message.kind === 'card' ? 'Send the card' : 'Send the carousel'}
           </button>
           <small className="muted">A send carries an idempotency key, so pressing the button twice sends once.</small>
         </div>

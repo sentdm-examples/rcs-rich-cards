@@ -30,6 +30,10 @@ export function ReplyInbox({ replies }: { replies: ReplyRow[] }) {
                   <span className="pill bad" data-testid="reply-match">
                     Opted out
                   </span>
+                ) : reply.optIn ? (
+                  <span className="pill good" data-testid="reply-match">
+                    Opted back in
+                  </span>
                 ) : reply.actionLabel ? (
                   <span className="pill good" data-testid="reply-match">
                     Matched {reply.actionLabel}
