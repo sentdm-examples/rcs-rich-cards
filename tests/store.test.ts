@@ -244,6 +244,31 @@ for (const backend of backends) {
       assert.equal(results.filter(Boolean).length, 1);
     });
 
+    test('two transactions that each read a message and then write it keep both changes, whichever commits first', async () => {
+      const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
+      for (let round = 0; round < 10; round += 1) {
+        const id = `race-${round}`;
+        await Promise.all([
+          // The webhook: a status event for a message the send has not stored yet.
+          store.atomically(async (ops) => {
+            const found = (await ops.getMessage(id)) ?? stubMessage(id, PHONE, t(1));
+            await pause();
+            await ops.saveMessage({ ...found, status: 'DELIVERED', channel: 'rcs', attempts: ['rcs'] });
+          }),
+          // The answer to POST /v3/messages: the send claims the message.
+          store.atomically(async (ops) => {
+            const found = (await ops.getMessage(id)) ?? stubMessage(id, PHONE, t(1));
+            await pause();
+            await ops.saveMessage({ ...found, sendId: 'send-1' });
+          }),
+        ]);
+        const stored = await store.getMessage(id);
+        assert.equal(stored?.sendId, 'send-1', `round ${round}: the send's claim was lost`);
+        assert.equal(stored?.status, 'DELIVERED', `round ${round}: the status was lost`);
+      }
+      assert.equal((await store.listMessages(50)).length, 10);
+    });
+
     test('atomically returns what the work returns and keeps its writes', async () => {
       const value = await store.atomically(async (ops) => {
         await ops.claimEvent('evt-1', t(1));

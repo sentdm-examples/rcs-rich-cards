@@ -219,7 +219,9 @@ export function createSender(deps: SenderDeps): Sender {
         createdAt: stamp,
         updatedAt: stamp,
       };
-      const { send } = await store.insertSend(fresh);
+      const { send, created } = await store.insertSend(fresh);
+      // A requestId names one logical send. Reusing it for another recipient, channel or text must not hand back the first send as if the new one was made.
+      if (!created && send.requestJson !== fresh.requestJson) throw new ApiError(409, 'That requestId was already used for a different send. Use a new requestId for a new send.', { code: 'request_id_reused' });
       if (send.state === 'accepted' || (send.state === 'rejected' && !send.retryable)) return send;
       return once(send.id, () => attempt(send));
     },
@@ -243,11 +245,14 @@ export function createSender(deps: SenderDeps): Sender {
         if (error instanceof SentApiError) throw new ApiError(502, `Sent could not read the message: ${error.message}`, { code: error.code ?? 'sent_error' });
         throw error;
       }
-      const stamp = isoAt(now());
-      const next = observe(message, { status: read.status, channel: read.channel, body: read.body, reasonCode: read.reasonCode, reason: read.reason, at: stamp });
-      const priced = read.price === null || message.charges.length > 0 ? next : { ...next, price: Math.round((read.price + (read.activeContactPrice ?? 0)) * 1e6) / 1e6 };
-      await store.saveMessage(priced);
-      return priced;
+      // Read again inside the transaction: a webhook may have changed the message while Sent was answering.
+      return store.atomically(async (ops) => {
+        const current = (await ops.getMessage(messageId)) ?? message;
+        const next = observe(current, { status: read.status, channel: read.channel, body: read.body, reasonCode: read.reasonCode, reason: read.reason, at: isoAt(now()) });
+        const priced = read.price === null || current.charges.length > 0 ? next : { ...next, price: Math.round((read.price + (read.activeContactPrice ?? 0)) * 1e6) / 1e6 };
+        await ops.saveMessage(priced);
+        return priced;
+      });
     },
   };
 }

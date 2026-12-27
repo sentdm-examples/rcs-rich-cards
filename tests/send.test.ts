@@ -227,6 +227,17 @@ describe('one logical send is one call', () => {
     assert.equal(r.fake.calls.length, 2);
   });
 
+  test('the same requestId for another number, channel or value is refused, and nothing is sent', async () => {
+    const r = await rig();
+    const first = await r.sender.send(input());
+    await refused(r.sender.send(input({ to: '+12125550143' })), 409, 'request_id_reused');
+    await refused(r.sender.send(input({ mode: 'sms' })), 409, 'request_id_reused');
+    await refused(r.sender.send(input({ values: { firstName: 'Ana' } })), 409, 'request_id_reused');
+    assert.equal(r.fake.calls.length, 1);
+    assert.equal((await r.store.listSends(10)).length, 1);
+    assert.equal((await r.sender.send(input())).id, first.id);
+  });
+
   test('a rejected send that cannot be repeated is returned as it is by the same requestId', async () => {
     const r = await rig({ steps: [failing(400, 'VALIDATION_001')] });
     const first = await r.sender.send(input());

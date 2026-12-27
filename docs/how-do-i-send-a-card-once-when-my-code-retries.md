@@ -65,7 +65,7 @@ console.log(first.status, replay.status, replay.headers.get('idempotent-replayed
 ## How src/send.ts does it
 
 1. `send` validates the input, then writes a `SendRecord` with a new `idempotencyKey` and the body serialized once as `requestJson`, in state `prepared`. This happens before the first call to Sent.
-2. `insertSend` returns the existing record when the `requestId` was used before, so a double click or a repeated job gets the first send and makes no second request.
+2. `insertSend` returns the existing record when the `requestId` was used before, so a double click or a repeated job gets the first send and makes no second request. The same `requestId` with another number, channel or value is refused with a `409` and the code `request_id_reused`, so a new request is never answered with the first send.
 3. `attempt` parses the stored `requestJson` and sends it with the stored key. It retries only a `429` with an integer `Retry-After` of 1 to 300 seconds, waits the full delay and stops after three attempts. The SDK is built with `maxRetries: 0`, so nothing retries behind its back.
 4. A timeout, a lost connection, a `409` or a `5xx` ends in state `uncertain`. Only a person or a job calling `sender.retry(sendId)` sends it again, with the same key and bytes. A `rejected` send is not retryable unless it was a rate limit.
 

@@ -8,6 +8,10 @@ export interface Db {
   query<T>(sql: string, params?: unknown[]): Promise<T[]>;
   // Returns the number of rows changed.
   run(sql: string, params?: unknown[]): Promise<number>;
+  // Inside a transaction on a database that lets two transactions read the same row and then both write it (Postgres at READ COMMITTED): waits until
+  // no other transaction holds `key`, and holds it until this one ends. A read that is followed by a write of the same record takes the lock first, so
+  // a webhook and the answer to a send cannot each overwrite what the other wrote. SQLite runs one transaction at a time and has no use for it.
+  lock?(key: string): Promise<void>;
 }
 
 export interface Backend extends Db {
@@ -102,6 +106,7 @@ export class SqlOps implements StoreOps {
   }
 
   async getTemplateBySentId(sentId: string): Promise<TemplateRecord | null> {
+    await this.db.lock?.(`template:${sentId}`);
     return parse<TemplateRecord>(await this.one<Row>('SELECT data FROM templates WHERE sent_id = ? ORDER BY created_at DESC LIMIT 1', [sentId]));
   }
 
@@ -134,6 +139,7 @@ export class SqlOps implements StoreOps {
   }
 
   async getMessage(id: string): Promise<MessageRecord | null> {
+    await this.db.lock?.(`message:${id}`);
     return parse<MessageRecord>(await this.one<Row>('SELECT data FROM messages WHERE id = ?', [id]));
   }
 

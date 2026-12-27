@@ -33,9 +33,12 @@ const numbered = (sql: string) => {
   return sql.replace(/\?/g, () => `$${++n}`);
 };
 
-const over = (target: pg.Pool | pg.PoolClient): Db => ({
+const over = (target: pg.Pool | pg.PoolClient, inTransaction = false): Db => ({
   query: async <T>(sql: string, params: unknown[] = []) => (await target.query(numbered(sql), params)).rows as T[],
   run: async (sql, params = []) => (await target.query(numbered(sql), params)).rowCount ?? 0,
+  // A transaction scoped lock is released at COMMIT or ROLLBACK, and works behind a pooler in transaction mode. Outside a transaction it would be released
+  // at once, so only a transaction gets one.
+  ...(inTransaction && { lock: async (key: string) => void (await target.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key])) }),
 });
 
 class PostgresBackend implements Backend {
@@ -57,7 +60,7 @@ class PostgresBackend implements Backend {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const result = await work(over(client));
+      const result = await work(over(client, true));
       await client.query('COMMIT');
       return result;
     } catch (err) {
