@@ -2,7 +2,11 @@ import { expect, test } from '../support/test';
 import { within } from '../support/env';
 import { entryFor, openConsole } from '../support/ui';
 
-test('the skip link is the first stop, it is visible when it has focus, and it moves focus to the main content', async ({ page }) => {
+// Safari on a Mac does not Tab to links and buttons unless the person turns that setting on, so WebKit on macOS cannot run the two Tab order tests.
+const noTabToLinks = (browserName: string) => browserName === 'webkit' && process.platform === 'darwin';
+
+test('the skip link is the first stop, it is visible when it has focus, and it moves focus to the main content', async ({ page, browserName }) => {
+  test.skip(noTabToLinks(browserName), 'WebKit on macOS does not Tab to links by default');
   await openConsole(page);
   await page.keyboard.press('Tab');
   const skip = page.getByRole('link', { name: 'Skip to content' });
@@ -12,7 +16,8 @@ test('the skip link is the first stop, it is visible when it has focus, and it m
   await expect(page.locator('main')).toBeFocused();
 });
 
-test('every control shows a focus ring when it is reached with the keyboard', async ({ page }) => {
+test('every control shows a focus ring when it is reached with the keyboard', async ({ page, browserName }) => {
+  test.skip(noTabToLinks(browserName), 'WebKit on macOS does not Tab to links by default');
   await openConsole(page);
   await page.getByRole('button', { name: 'Tasting reminder card' }).focus();
   await page.keyboard.press('Shift+Tab');

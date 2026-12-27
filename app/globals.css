@@ -279,6 +279,8 @@ legend { padding: 0; font-size: 13px; font-weight: 500; }
   .btn, .btn-sm, .nav-link, .link-button { min-height: 44px; }
   .nav-link { display: inline-flex; align-items: center; }
   input, select, textarea { min-height: 44px; font-size: 16px; }
+  /* WebKit draws a native select at its own height and ignores min-height, so a select gets a height. */
+  select { height: 44px; }
   textarea { min-height: 76px; }
   .phones { grid-template-columns: minmax(0, 1fr); }
 }

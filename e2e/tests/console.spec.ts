@@ -34,7 +34,8 @@ test.describe('the composer and the previews', () => {
       expect(gap, `${id}: space between the label and the screen`).toBeLessThanOrEqual(16);
     }
     const tops = await page.locator('.phone-screen').evaluateAll((screens) => screens.map((screen) => Math.round(screen.getBoundingClientRect().top)));
-    expect(new Set(tops).size, 'both screens start at the same height').toBe(1);
+    // Side by side on a wide screen they start at one height. On a phone they are stacked.
+    if ((page.viewportSize()?.width ?? 0) >= 800) expect(new Set(tops).size, 'both screens start at the same height').toBe(1);
   });
 
   test('the RCS text carries no title, no footer and no opt out line, because Sent adds them or the chip does', async ({ page }) => {
