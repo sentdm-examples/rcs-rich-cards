@@ -1,0 +1,134 @@
+// Applies one parsed event to the store. The caller runs it in the same transaction as the claim of the event id, so a failed write releases the
+// claim and Sent's retry is applied.
+
+import { resolveActions } from './compose.ts';
+import type { ChargedEvent, ConsentEvent, ReceivedEvent, SentEvent, StatusEvent, TemplateEvent } from './events.ts';
+import { matchReply as match, isOptInText, isOptOutText } from './replies.ts';
+import { advanceStatus, type MessageRecord, type StoreOps } from './store.ts';
+
+const REAL_CHANNELS = new Set(['sms', 'mms', 'whatsapp', 'rcs']);
+export const isRealChannel = (channel: string): boolean => REAL_CHANNELS.has(channel);
+
+export type Outcome = 'applied' | 'ignored';
+
+// A message nobody asked this app to send is kept as a stub, so that an event that beats the answer to POST /v3/messages is not lost. The send
+// fills the stub in. A stub has an empty `sendId` and is never listed.
+export function stubMessage(id: string, to: string, at: string): MessageRecord {
+  return { id, sendId: '', to, requestedChannel: null, channel: 'auto', attempts: [], status: 'QUEUED', statusAt: at, body: null, reasonCode: null, reason: null, price: null, charges: [], createdAt: at, updatedAt: at };
+}
+
+interface Observation {
+  status: string;
+  channel: string;
+  body: string | null;
+  reasonCode: string | null;
+  reason: string | null;
+  at: string;
+}
+
+// The later of two ISO timestamps, which sort as text.
+const later = (first: string, second: string): string => [first, second].sort()[1] as string;
+
+// The one place a status moves. Two rules:
+//  1. On the same route the status only moves forward (see advanceStatus).
+//  2. A report from another real channel that is not older than the stored one is a new attempt: Sent rerouted the message under the same id, for
+//     example from RCS to SMS. A failure on the first channel is not the end of the message then, so the new attempt replaces it.
+export function observe(message: MessageRecord, seen: Observation): MessageRecord {
+  const next = { ...message, attempts: [...message.attempts] };
+  const real = isRealChannel(seen.channel);
+  const reroute = real && next.channel !== seen.channel && isRealChannel(next.channel) && seen.at >= next.statusAt;
+  const firstRoute = real && !isRealChannel(next.channel);
+  if (real && !next.attempts.includes(seen.channel)) next.attempts.push(seen.channel);
+  if (reroute || firstRoute) {
+    next.channel = seen.channel;
+    next.status = seen.status;
+    next.statusAt = seen.at;
+    next.reasonCode = seen.reasonCode;
+    next.reason = seen.reason;
+    if (seen.body !== null) next.body = seen.body;
+  } else if (advanceStatus(next.status, seen.status) && (!real || seen.channel === next.channel || !isRealChannel(next.channel))) {
+    next.status = seen.status;
+    next.statusAt = seen.at;
+    if (seen.reasonCode) next.reasonCode = seen.reasonCode;
+    if (seen.reason) next.reason = seen.reason;
+    if (seen.body !== null) next.body = seen.body;
+  } else if (seen.body !== null && next.body === null && (seen.channel === next.channel || !real)) {
+    next.body = seen.body;
+  }
+  next.updatedAt = later(seen.at, next.updatedAt);
+  return next;
+}
+
+async function applyStatus(ops: StoreOps, event: StatusEvent): Promise<Outcome> {
+  const current = (await ops.getMessage(event.messageId)) ?? stubMessage(event.messageId, event.to ?? '', event.at);
+  const next = observe(current, event);
+  if (JSON.stringify(next) === JSON.stringify(current) && (await ops.getMessage(event.messageId))) return 'ignored';
+  await ops.saveMessage(next);
+  return 'applied';
+}
+
+async function applyCharge(ops: StoreOps, event: ChargedEvent): Promise<Outcome> {
+  const current = await ops.getMessage(event.messageId);
+  if (!current || current.charges.includes(event.chargeId)) return 'ignored';
+  await ops.saveMessage({ ...current, charges: [...current.charges, event.chargeId], price: Math.round(((current.price ?? 0) + event.price) * 1e6) / 1e6, updatedAt: later(event.at, current.updatedAt) });
+  return 'applied';
+}
+
+async function applyReceived(ops: StoreOps, event: ReceivedEvent, now: Date): Promise<Outcome> {
+  const send = await ops.latestAcceptedSendTo(event.from);
+  const template = send ? await ops.getTemplate(send.templateId) : null;
+  const found = template ? match(event.text, resolveActions(template.definition)) : null;
+  const optOut = isOptOutText(event.text);
+  const inserted = await ops.insertReply({
+    id: event.messageId,
+    from: event.from,
+    channel: event.channel,
+    text: event.text,
+    receivedAt: event.receivedAt,
+    sendId: send?.id ?? null,
+    actionIndex: found?.actionIndex ?? null,
+    actionLabel: found?.label ?? null,
+    via: found?.via ?? null,
+    optOut,
+    createdAt: now.toISOString(),
+  });
+  if (!inserted) return 'ignored';
+  if (optOut) await ops.setOptOut({ phone: event.from, optedOut: true, at: event.receivedAt });
+  else if (isOptInText(event.text)) await ops.setOptOut({ phone: event.from, optedOut: false, at: event.receivedAt });
+  return 'applied';
+}
+
+async function applyConsent(ops: StoreOps, event: ConsentEvent): Promise<Outcome> {
+  await ops.setOptOut({ phone: event.phone, optedOut: event.optOut, at: event.at });
+  return 'applied';
+}
+
+// A template event names one leg or the whole template. A leg that is approved joins the list of channels the template can send on, and a leg that
+// is not approved leaves it.
+async function applyTemplate(ops: StoreOps, event: TemplateEvent, now: Date): Promise<Outcome> {
+  const current = await ops.getTemplateBySentId(event.templateId);
+  if (!current) return 'ignored';
+  const channels = new Set(current.channels);
+  if (event.channel) {
+    if (event.status === 'APPROVED') channels.add(event.channel);
+    else if (['REJECTED', 'PAUSED', 'DISABLED', 'REVOKED'].includes(event.status)) channels.delete(event.channel);
+  }
+  const status = event.channel === null || event.status === 'APPROVED' ? event.status : current.status;
+  await ops.saveTemplate({ ...current, status, channels: [...channels], updatedAt: now.toISOString() });
+  return 'applied';
+}
+
+export function applyEvent(ops: StoreOps, event: SentEvent, now: Date): Promise<Outcome> {
+  switch (event.kind) {
+    case 'status':
+      return applyStatus(ops, event);
+    case 'charged':
+      return applyCharge(ops, event);
+    case 'received':
+      return applyReceived(ops, event, now);
+    case 'consent':
+      return applyConsent(ops, event);
+    case 'template':
+      return applyTemplate(ops, event, now);
+  }
+}

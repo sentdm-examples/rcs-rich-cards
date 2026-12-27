@@ -1,0 +1,223 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cards_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cards_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run lint:prose
+      - name: Tests on SQLite
+        run: npm test 2>&1 | tee test.log
+      - name: The README count matches the runner
+        run: npx tsx scripts/check-counts.ts unit test.log
+      - name: Tests on Postgres
+        run: npm test
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cards_test
+      - run: npm run audit:deps
+      - run: npm run build
+      - run: npm run build:lib
+      - name: What would be installed from GitHub
+        run: npm pack --dry-run
+
+  # The steps of the README on a fresh checkout and an empty project: install the library from the packed repository and run the snippet of "Add it to
+  # your app" against the offline mock in sandbox mode, then run npm run demo on the checkout itself. Nothing here uses a secret or calls a real service.
+  fresh-clone:
+    name: fresh clone (README steps)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Pack the library as GitHub would install it
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          ls "$RUNNER_TEMP"/*.tgz
+      - name: The snippet of "Add it to your app" in an empty project
+        run: |
+          npm run mock:sent > mock.log 2>&1 &
+          echo $! > mock.pid
+          for i in $(seq 1 30); do curl --silent --fail http://127.0.0.1:4010/__mock/health && break; sleep 1; done
+          mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
+          npm init -y > /dev/null
+          npm pkg set type=module > /dev/null
+          npm install "$RUNNER_TEMP"/rcs-rich-cards-*.tgz tsx
+          cp "$GITHUB_WORKSPACE/scripts/readme-snippet.ts" snippet.ts
+          SENT_BASE_URL=http://127.0.0.1:4010 SENT_DM_API_KEY=mock-api-key-for-the-offline-demo SENT_SANDBOX=true npx tsx snippet.ts
+          kill "$(cat "$GITHUB_WORKSPACE/mock.pid")" || true
+      - name: npm run demo
+        run: |
+          npm run build
+          DEMO_APP_PORT=3000 DEMO_MOCK_PORT=4020 npm run demo -- --production > demo.log 2>&1 &
+          echo $! > demo.pid
+          for i in $(seq 1 90); do
+            if grep -q "The demo is running." demo.log; then break; fi
+            sleep 2
+          done
+          cat demo.log
+          grep -q "DELIVERED on RCS" demo.log
+          grep -q "DELIVERED on SMS" demo.log
+          curl --fail --silent http://127.0.0.1:3000/healthz
+          kill "$(cat demo.pid)" || true
+
+  # The browser suite: the offline demo (the console and the mock of Sent) driven through Chrome with Playwright. It uses no secret and calls no real
+  # service. The exclusive tests switch the RCS agent of the mock, so they run after the others.
+  e2e:
+    name: e2e (chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Find the Playwright version
+        id: playwright
+        run: echo "version=$(npx playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - name: Cache the browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chrome-${{ steps.playwright.outputs.version }}
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+      - name: End to end tests
+        run: npm run e2e
+        env:
+          CI: "true"
+      - name: Count the results
+        if: always()
+        run: npx tsx e2e/summary.ts
+      - name: The README count matches
+        run: npx tsx scripts/check-counts.ts e2e e2e/test-results/results.json
+      - name: Keep the report and the traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-chrome
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 14
+
+  # The image on an amd64 runner: build it, start a container with a dummy key and secrets made here, wait for it to report healthy, check the
+  # architecture, /healthz and the sign in page, and that the webhook refuses an unsigned request and a GET. Then stop it.
+  docker:
+    name: docker (amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build -t rcs-rich-cards .
+      - name: Run the container
+        run: |
+          docker run -d --name cards -p 3000:3000 \
+            -e SENT_DM_API_KEY=ci-placeholder-key \
+            -e CONSOLE_PASSWORD=ci-console-passphrase \
+            -e SESSION_SECRET=ci-session-secret-of-at-least-thirty-two-characters \
+            -e SENT_SANDBOX=true \
+            -v cards-data:/app/data rcs-rich-cards
+          for i in $(seq 1 30); do
+            state=$(docker inspect --format '{{.State.Health.Status}}' cards)
+            echo "health: $state"
+            [ "$state" = healthy ] && break
+            sleep 3
+          done
+          [ "$state" = healthy ]
+      - name: Check architecture, health, the sign in page and the webhook
+        run: |
+          arch=$(docker exec cards uname -m)
+          echo "architecture: $arch"
+          [ "$arch" = x86_64 ]
+          curl --fail --silent --show-error http://localhost:3000/healthz
+          echo
+          curl --fail --silent --show-error --output /dev/null --write-out 'sign in page: %{http_code}\n' http://localhost:3000/sign-in
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"field":"message"}' http://localhost:3000/webhooks/sent)
+          echo "unsigned webhook: $code"
+          [ "$code" = 503 ] || [ "$code" = 401 ]
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:3000/webhooks/sent)
+          echo "GET webhook: $code"
+          [ "$code" = 405 ] || [ "$code" = 503 ]
+      - name: Show the log and stop the container
+        if: always()
+        run: |
+          docker logs cards || true
+          docker stop cards || true
+
+  # A short smoke subset on Firefox, WebKit and WebKit with an iPhone 13 profile. The full suite stays on Chrome. WebKit with an iPhone viewport
+  # approximates Safari on iOS and is not a real iPhone. This job does not retry, so a flaky test fails it instead of passing on a second try.
+  e2e-engines:
+    name: e2e (firefox and webkit smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Find the Playwright version
+        id: playwright
+        run: echo "version=$(npx playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - name: Cache the browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-engines-${{ steps.playwright.outputs.version }}
+      - name: Install Firefox and WebKit
+        run: npx playwright install --with-deps firefox webkit
+      - name: Smoke tests
+        run: npm run e2e
+        env:
+          CI: "true"
+          E2E_GROUP: engines
+      - name: Count the results
+        if: always()
+        run: npx tsx e2e/summary.ts
+      - name: The README count matches
+        run: npx tsx scripts/check-counts.ts smoke e2e/test-results/results.json
+      - name: Keep the report and the traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-engines
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 14

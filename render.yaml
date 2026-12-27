@@ -1,0 +1,48 @@
+# Render Blueprint: one Docker web service and one managed Postgres database, both on paid plans.
+#
+# Why not the free plans. Render spins a free web service down after 15 minutes without traffic and takes about a minute to start it
+# again. Sent delivers each webhook again after a failure, so a sleeping service delays the statuses and replies on the page and does not lose them,
+# but nobody sees a reply until the delivery lands. A free Postgres database expires 30 days after creation (https://render.com/docs/free),
+# and it holds the templates, the send records with their idempotency keys and the opt outs. If you only want to look at the app, the free
+# web service is a fair trade; the free database is not.
+#
+# PUBLIC_BASE_URL is not listed. Render gives the service its address only after the first deploy, and the app reads it
+# from RENDER_EXTERNAL_URL. Set PUBLIC_BASE_URL yourself only for a custom domain.
+databases:
+  - name: rcs-rich-cards-db
+    databaseName: cards
+    user: cards
+    plan: 0.1c-256mb
+    # Only the web service connects, over Render's private network.
+    ipAllowList: []
+
+services:
+  - type: web
+    name: rcs-rich-cards
+    runtime: docker
+    plan: 0.5c-512mb
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rcs-rich-cards-db
+          property: connectionString
+      - key: SENT_DM_API_KEY
+        sync: false
+      # The signing secret exists only after the webhook is registered for the address Render gives the service, and Sent shows
+      # it once. Enter a placeholder now, then replace it as docs/going-live.md says.
+      - key: SENT_DM_WEBHOOK_SECRET
+        sync: false
+      - key: CONSOLE_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      # Sandbox mode makes Sent validate sends and deliver nothing. Set it to false to send real messages.
+      - key: SENT_SANDBOX
+        value: "true"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: PORT
+        value: "3000"
+      - key: BRAND_NAME
+        value: Harbor Coffee Roasters
