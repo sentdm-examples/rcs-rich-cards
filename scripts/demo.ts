@@ -33,7 +33,7 @@ the first as the recipient. Press Ctrl+C to stop both and delete the temporary f
   --no-seed      Start empty.
   --verbose      Show the output of the app while it runs.
 
-The ports are 3000 for the app and 4010 for the mock. Set DEMO_APP_PORT or DEMO_MOCK_PORT to choose a port.
+The ports are 3000 for the app and 4010 for the mock. Set DEMO_APP_PORT or DEMO_MOCK_PORT to choose a port, and DEMO_SENDS_PER_MINUTE to change the send limit (600).
 No message is sent and nothing reaches Sent. A key set in your shell or in .env is never used.`;
 
 const isFree = (port: number) =>
@@ -165,7 +165,7 @@ export async function runDemo(argv: string[]): Promise<number> {
       BRAND_NAME: 'Harbor Coffee Roasters',
       DEMO_CONTROLS: 'true',
       // The browser suite sends from one address all the time, so the demo allows more sends a minute than a real console would.
-      SENDS_PER_MINUTE: '600',
+      SENDS_PER_MINUTE: process.env.DEMO_SENDS_PER_MINUTE ?? '600',
       PUBLIC_BASE_URL: appUrl,
       PORT: String(appPort),
       TRUST_PROXY: '',

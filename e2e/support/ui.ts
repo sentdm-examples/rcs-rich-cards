@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
-import { within } from './env';
+import { FACTOR, within } from './env';
 
 // Helpers that drive the console the way a person does.
 
@@ -21,10 +21,28 @@ export async function renameTemplate(page: Page, name: string) {
   await page.getByLabel('Template name').fill(name);
 }
 
-// Creates the template of what is in the composer and waits until Sent has approved it on a channel.
+// Creates the template of what is in the composer and waits until Sent has approved it on a channel. The wait polls for the approval webhook. When it is
+// late, a round asks Sent for the status through "Check status", now and then, because that call counts against the write limit of the console. No fixed
+// timer decides.
 export async function createApprovedTemplate(page: Page) {
   await page.getByTestId('create-template').click();
-  await expect(page.getByTestId('template-state').getByText(/Approved on/)).toBeVisible(within(15_000));
+  const approved = page.getByTestId('template-state').getByText(/Approved on/);
+  const started = Date.now();
+  let lastAsked = started;
+  await expect
+    .poll(
+      async () => {
+        if (await approved.isVisible()) return true;
+        const check = page.getByRole('button', { name: 'Check status' });
+        if (Date.now() - started > 8_000 && Date.now() - lastAsked > 5_000 && (await check.isVisible())) {
+          lastAsked = Date.now();
+          await check.click().catch(() => undefined);
+        }
+        return approved.isVisible();
+      },
+      { timeout: 80_000 * FACTOR, intervals: [500, 1000, 2000] },
+    )
+    .toBe(true);
 }
 
 const MODES = { auto: /^Automatic/, rcs: /^RCS only/, sms: /^SMS only/ } as const;

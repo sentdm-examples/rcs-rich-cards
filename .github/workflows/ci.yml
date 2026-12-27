@@ -208,7 +208,6 @@ jobs:
           CI: "true"
           E2E_GROUP: engine
           E2E_ENGINE: firefox
-          E2E_TIMEOUT_FACTOR: "2"
       - name: Keep the report and the traces
         if: failure()
         uses: actions/upload-artifact@v7
