@@ -172,7 +172,7 @@ test.describe('sending a card', () => {
     const entry = page.getByTestId('timeline-item').filter({ hasText: name }).first();
     await expect(entry.getByTestId('status')).toHaveText('FAILED', within(15_000));
     await expect(entry).toContainText('DELIVERY_007');
-    await expect(entry).toContainText('no RCS-capable handset');
+    await expect(entry).toContainText('no RCS capable handset');
     expect(((await entry.textContent()) ?? '').match(/no RCS.capable handset/g), 'the reason is shown once, not again in the help').toHaveLength(1);
   });
 
@@ -236,7 +236,7 @@ test.describe('replies', () => {
 });
 
 test('START opts a number back in, the inbox says so, and the console sends to it again', async ({ page, phone }) => {
-  await readyTemplate(page, 'Tasting reminder card', `Start ${phone}`);
+  await readyTemplate(page, 'Tasting reminder card', `Optin ${phone}`);
   await sendTo(page, phone);
   await expect(entryFor(page, phone).getByTestId('status')).toHaveText('DELIVERED', within(15_000));
   await reply(phone, 'STOP', 'rcs');
