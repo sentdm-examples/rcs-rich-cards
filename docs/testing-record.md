@@ -10,8 +10,8 @@ Run on 2026-12-27 on a development machine with Node 22.
 | --- | --- | --- |
 | Type check | `npm run typecheck` | No errors in the app, the library build, the scripts, the tests and the browser suite. |
 | Lint | `npm run lint` and `npm run lint:prose` | Biome and the prose check report no problem. |
-| Unit and integration tests | `npm test` | 691 tests, all passing, on SQLite. The store suite also ran once on a local Postgres server with the same result. |
-| Browser suite on Chrome | `npm run e2e` | 55 tests passing in the `chromium`, `phone` and `exclusive` projects, 47 seconds, with the axe scan of every page and state at 1280 and 390 pixels. |
+| Unit and integration tests | `npm test` | 696 tests, all passing, on SQLite. The store suite also ran once on a local Postgres server with the same result. |
+| Browser suite on Chrome | `npm run e2e` | 60 tests passing in the `chromium`, `phone` and `exclusive` projects, with the axe scan of every page and state at 1280 and 390 pixels. |
 | Browser smoke on WebKit | `E2E_GROUP=engines` | The 5 smoke tests passed on WebKit and on WebKit with an iPhone 13 profile. Firefox did not start on this machine, so the Firefox smoke run is the one CI makes. |
 | Library from the packed repository | `npm pack`, then install in an empty project and run `scripts/readme-snippet.ts` against the mock in sandbox mode | Printed the chips and the SMS text, and the send was accepted. |
 | Demo | `npm run demo` | The card was delivered on RCS to the number with an RCS handset, delivered as SMS to the number without one, and the reply was in the inbox. |

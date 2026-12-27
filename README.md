@@ -27,7 +27,7 @@ Key Sent integration files:
 - [`src/webhook.ts`](src/webhook.ts), [`src/signature.ts`](src/signature.ts), [`src/events.ts`](src/events.ts) and [`src/ingest.ts`](src/ingest.ts) verify the signature over the raw bytes with a five minute window, claim each event id once, and apply `message.*`, `message.received`, `message.charged`, `contact.opt_out` and `templates.*` events.
 - [`src/capability.ts`](src/capability.ts) and [`src/replies.ts`](src/replies.ts) read the RCS agent and the channels of a number, and match a chip tap or a reply word to the action it answers.
 
-More detail is in [architecture](docs/architecture.md), [security](docs/security.md), [going live](docs/going-live.md), [limitations](docs/limitations.md) and the [FAQ](docs/faq.md).
+More detail is in [architecture](docs/architecture.md), [security](docs/security.md), [going live](docs/going-live.md) and the [FAQ](docs/faq.md).
 
 ## Add it to your app
 
@@ -68,7 +68,7 @@ const send = await sender.send({ requestId: crypto.randomUUID(), templateId: tem
 console.log(send.state, send.attempts);
 ```
 
-Run it with `SENT_SANDBOX=true` first: Sent validates the requests and delivers nothing. To run it with no account, start `npm run mock:sent` in a clone of this repository and add `SENT_BASE_URL=http://127.0.0.1:4010 SENT_DM_API_KEY=mock-api-key-for-the-offline-demo`. Real sends need the template approved: wait for the `templates.approved` webhook or call `sender.refreshTemplate`. [How do I send an RCS card?](docs/how-do-i-send-an-rcs-card.md) walks through it.
+To run it, work in a project whose `package.json` has `"type": "module"`, add `npm install --save-dev tsx`, save the snippet as `send.ts` and start it with `npx tsx send.ts`. Run it with `SENT_SANDBOX=true` first: Sent validates the requests and delivers nothing, so the command is `SENT_DM_API_KEY=your-key SENT_SANDBOX=true npx tsx send.ts`. To run it with no account, start `npm run mock:sent` in a clone of this repository and use `SENT_BASE_URL=http://127.0.0.1:4010 SENT_DM_API_KEY=mock-api-key-for-the-offline-demo SENT_SANDBOX=true npx tsx send.ts`. Real sends need the template approved: wait for the `templates.approved` webhook or call `sender.refreshTemplate`. [How do I send an RCS card?](docs/how-do-i-send-an-rcs-card.md) walks through it.
 
 ## Run the console
 
@@ -212,8 +212,8 @@ npm run check    # typecheck, lint, prose lint, tests, dependency audit
 npm run e2e      # Playwright on Chrome against the offline demo
 ```
 
-- `npm test`: 691 unit and integration tests pass. They run the real library, the Sent SDK and signed webhooks against the mock of Sent: template limits and the second reading of them in the mock, SMS segment counts, previews, the send path with idempotency keys and Retry-After, reroutes from RCS to SMS, reply matching, signature vectors and replays, duplicate events, the stores on SQLite and Postgres, the API checks, and guards that fail on a secret, a key or a real number in the tree.
-- Playwright on Chrome: 55 tests pass in CI, at desktop width and at 390 by 844 with touch, with an axe scan of every page and state at both widths (no rule switched off), keyboard checks, and checks that a recipient's text stays text.
+- `npm test`: 696 unit and integration tests pass. They run the real library, the Sent SDK and signed webhooks against the mock of Sent: template limits and the second reading of them in the mock, SMS segment counts, previews, the send path with idempotency keys and Retry-After, reroutes from RCS to SMS, reply matching, signature vectors and replays, duplicate events, the stores on SQLite and Postgres, the API checks, and guards that fail on a secret, a key or a real number in the tree.
+- Playwright on Chrome: 60 tests pass in CI, at desktop width and at 390 by 844 with touch, with an axe scan of every page and state at both widths (no rule switched off), keyboard checks, and checks that a recipient's text stays text.
 - Firefox, WebKit and WebKit with an iPhone 13 profile run a 5 test smoke subset in CI, with no retries.
 - A fresh clone job runs the steps of this README: the snippet above from the packed library, and `npm run demo`.
 - CI: `build`, `fresh clone`, `e2e (chrome)`, `e2e (firefox and webkit smoke)`, `docker (amd64)`, `CodeQL` and `Dependency review`.
