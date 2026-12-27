@@ -129,6 +129,19 @@ test.describe('the pages', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'That passphrase is not right.' })).toBeVisible();
   });
 
+  test('the not found page runs its scripts under the Content Security Policy, with no console error', async ({ page, problems }) => {
+    problems.allow(/HTTP 404 \/no-such-page/);
+    const answer = await page.goto('/no-such-page');
+    expect(answer?.status()).toBe(404);
+    const nonce = /'nonce-([^']+)'/.exec(answer?.headers()['content-security-policy'] ?? '')?.[1];
+    expect(nonce, 'the policy of the 404 carries a nonce').toBeTruthy();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+    const unnonced = await page.evaluate((expected) => [...document.querySelectorAll('script')].filter((script) => script.nonce !== expected && script.nonce !== '').length, nonce);
+    expect(unnonced).toBe(0);
+    await page.getByRole('link', { name: 'Back to the console' }).click();
+    await expect(page).toHaveURL('/');
+  });
+
   test('text from a recipient is shown as text and never as markup', async ({ page, phone }) => {
     await readyTemplate(page, 'Tasting reminder card', `Markup ${phone}`);
     await sendTo(page, phone);

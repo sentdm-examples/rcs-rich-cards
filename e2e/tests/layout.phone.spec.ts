@@ -34,3 +34,21 @@ test('the previews stack and the chips wrap inside the screen', async ({ page })
   const sms = await page.getByTestId('sms-preview').boundingBox();
   expect(sms?.y ?? 0).toBeGreaterThan((rcs?.y ?? 0) + (rcs?.height ?? 0) - 1);
 });
+
+test('the radio buttons of a group have one size and line up, although the hints wrap', async ({ page }) => {
+  await openConsole(page);
+  const groups = await page.locator('fieldset.radios').evaluateAll((sets) =>
+    sets.map((set) => ({
+      legend: set.querySelector('legend')?.textContent ?? '',
+      boxes: [...set.querySelectorAll('input[type="radio"]')].map((input) => {
+        const box = input.getBoundingClientRect();
+        return { width: Math.round(box.width), height: Math.round(box.height), left: Math.round(box.left) };
+      }),
+    })),
+  );
+  expect(groups.length).toBeGreaterThanOrEqual(2);
+  for (const group of groups) {
+    expect(new Set(group.boxes.map((box) => `${box.width}x${box.height}`)).size, `${group.legend}: the radio buttons differ in size ${JSON.stringify(group.boxes)}`).toBe(1);
+    expect(new Set(group.boxes.map((box) => box.left)).size, `${group.legend}: the radio buttons do not line up ${JSON.stringify(group.boxes)}`).toBe(1);
+  }
+});

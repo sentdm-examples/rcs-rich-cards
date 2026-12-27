@@ -23,6 +23,20 @@ test.describe('the composer and the previews', () => {
     await expect(page.getByTestId('sms-counter')).toHaveText(/^GSM-7, \d+ characters, \d segments$/);
   });
 
+  test('each preview label sits right above its screen, whatever the height of the other preview', async ({ page }) => {
+    await expect(page.getByTestId('rcs-preview')).toBeVisible();
+    for (const id of ['rcs-preview', 'sms-preview']) {
+      const gap = await page.getByTestId(id).evaluate((section) => {
+        const label = section.querySelector('h3')?.getBoundingClientRect();
+        const screen = section.querySelector('.phone-screen')?.getBoundingClientRect();
+        return label && screen ? screen.top - label.bottom : Number.NaN;
+      });
+      expect(gap, `${id}: space between the label and the screen`).toBeLessThanOrEqual(16);
+    }
+    const tops = await page.locator('.phone-screen').evaluateAll((screens) => screens.map((screen) => Math.round(screen.getBoundingClientRect().top)));
+    expect(new Set(tops).size, 'both screens start at the same height').toBe(1);
+  });
+
   test('the RCS text carries no title, no footer and no opt out line, because Sent adds them or the chip does', async ({ page }) => {
     const text = page.getByTestId('rcs-text');
     await expect(text).not.toContainText('Tasting tomorrow');
@@ -86,6 +100,20 @@ test.describe('the composer and the previews', () => {
     await expect(page.getByTestId('issue').filter({ hasText: 'A carousel holds 2 to 10 cards' })).toHaveCount(0);
   });
 
+  test('the request body opens inside the preview panel and scrolls on its own, at desktop and phone width', async ({ page }) => {
+    await page.getByText('Template request body').click();
+    const body = page.getByTestId('payload');
+    await expect(body).toBeVisible();
+    for (const [width, height] of [[1280, 800], [390, 844]] as const) {
+      await page.setViewportSize({ width, height });
+      const wider = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(wider, `the page is wider than the screen at ${width} pixels`).toBeLessThanOrEqual(0);
+      const box = await body.boundingBox();
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+      expect(await body.evaluate((pre) => pre.scrollWidth > pre.clientWidth), 'a long line scrolls inside the block').toBe(true);
+    }
+  });
+
   test('a variable written in the text gets a sample field, and the request body shows the numbered placeholder Sent stores', async ({ page }) => {
     await page.getByLabel('Description', { exact: true }).fill('Hi {{nickname}}, your tasting is tomorrow at ten. Please confirm that you can come.');
     await expect(page.getByLabel('Sample for nickname')).toBeVisible();
@@ -145,6 +173,7 @@ test.describe('sending a card', () => {
     await expect(entry.getByTestId('status')).toHaveText('FAILED', within(15_000));
     await expect(entry).toContainText('DELIVERY_007');
     await expect(entry).toContainText('no RCS-capable handset');
+    expect(((await entry.textContent()) ?? '').match(/no RCS.capable handset/g), 'the reason is shown once, not again in the help').toHaveLength(1);
   });
 
   test('pressing the send button twice makes one send', async ({ page, phone }) => {
@@ -204,4 +233,20 @@ test.describe('replies', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'opted out' })).toBeVisible();
     await expect(entryFor(page, phone)).toHaveCount(1);
   });
+});
+
+test('START opts a number back in, the inbox says so, and the console sends to it again', async ({ page, phone }) => {
+  await readyTemplate(page, 'Tasting reminder card', `Start ${phone}`);
+  await sendTo(page, phone);
+  await expect(entryFor(page, phone).getByTestId('status')).toHaveText('DELIVERED', within(15_000));
+  await reply(phone, 'STOP', 'rcs');
+  const rows = page.getByTestId('reply').filter({ hasText: phone.slice(-4) });
+  await expect(rows.getByTestId('reply-match')).toHaveText('Opted out', within(15_000));
+  await reply(phone, 'START', 'sms');
+  await expect(rows.filter({ hasText: 'START' }).getByTestId('reply-match')).toHaveText('Opted back in', within(15_000));
+  await page.getByLabel('Recipient number').fill('');
+  await page.getByLabel('Recipient number').fill(phone);
+  await expect(page.getByTestId('recipient-result')).not.toContainText('opted out', within(10_000));
+  await page.getByTestId('send').click();
+  await expect(entryFor(page, phone)).toHaveCount(2, within(15_000));
 });

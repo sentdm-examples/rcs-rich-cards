@@ -115,7 +115,7 @@ main:focus { outline: none; }
 .frame.narrow { max-width: 640px; }
 .band { position: relative; border-top: 1px solid var(--line); }
 .band.pad { padding: 28px 32px; }
-.stack { display: grid; gap: 16px; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 
 /* Header */
 .topbar { position: sticky; top: 0; z-index: 30; flex: none; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
@@ -161,7 +161,7 @@ legend { padding: 0; font-size: 13px; font-weight: 500; }
 .actions-field > legend { padding: 0 6px; margin-left: -6px; }
 .radios { display: grid; gap: 8px; }
 .radio { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
-.radio input { width: auto; margin-top: 4px; accent-color: var(--accent); }
+.radio input { flex: none; width: auto; margin-top: 4px; accent-color: var(--accent); }
 .radio span { display: grid; gap: 1px; }
 .radio-label { font-size: 14px; font-weight: 500; }
 .radio small { color: var(--muted); font-size: 12px; font-weight: 400; }
@@ -220,7 +220,7 @@ legend { padding: 0; font-size: 13px; font-weight: 500; }
 
 /* Preview */
 .phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
-.phone { display: grid; gap: 8px; min-width: 0; }
+.phone { display: grid; grid-template-rows: auto 1fr; gap: 8px; min-width: 0; }
 .phone-screen { display: grid; align-content: start; gap: 8px; min-height: 100%; padding: 14px; border: 1px solid var(--line-strong); border-radius: 20px; background: var(--bg); }
 .sender { margin: 0; color: var(--muted); font: 500 11.5px/1.4 var(--mono); }
 .bubble { display: grid; gap: 6px; max-width: 100%; padding: 10px 13px; border: 1px solid var(--line-strong); border-radius: 16px; border-bottom-left-radius: 5px; background: var(--bubble-in); }
