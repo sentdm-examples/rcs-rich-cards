@@ -13,7 +13,12 @@ import { APP_PORT, AUTH_FILE, MOCK_PORT } from './support/env';
 const factor = Number(process.env.E2E_TIMEOUT_FACTOR ?? 1);
 // E2E_GROUP=browsers runs the browser projects, E2E_GROUP=exclusive the tests that change what every other test sees. Both together is the default.
 // E2E_GROUP=engines runs only the smoke subset on Firefox, WebKit and WebKit with an iPhone 13 profile (npx playwright install firefox webkit).
+// E2E_GROUP=engine runs the whole suite, the specs of the chromium and phone projects and the exclusive ones, on the browser that E2E_ENGINE names:
+// firefox, webkit or webkit-iphone. On a Mac, Firefox starts only with CFFIXED_USER_HOME set to an empty temporary folder.
 const GROUP = process.env.E2E_GROUP ?? 'all';
+const ENGINE = process.env.E2E_ENGINE ?? 'firefox';
+const ENGINES = { firefox: devices['Desktop Firefox'], webkit: devices['Desktop Safari'], 'webkit-iphone': devices['iPhone 13'] } as const;
+const engine = ENGINES[ENGINE as keyof typeof ENGINES] ?? ENGINES.firefox;
 const ci = Boolean(process.env.CI);
 const session = { storageState: AUTH_FILE };
 
@@ -25,7 +30,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: ci,
   // The engine smoke job does not retry: a test that fails there fails the job, so a flake cannot hide.
-  retries: ci && GROUP !== 'engines' ? 1 : 0,
+  retries: ci && GROUP !== 'engines' && GROUP !== 'engine' ? 1 : 0,
   workers: ci ? 3 : undefined,
   reporter: ci ? [['github'], ['list'], ['html', { open: 'never', outputFolder: './playwright-report' }], ['json', { outputFile: './test-results/results.json' }]] : [['list'], ['html', { open: 'never', outputFolder: './playwright-report' }]],
   use: {
@@ -49,13 +54,19 @@ export default defineConfig({
   },
   projects: [
     { name: 'setup', testMatch: /auth\.setup\.ts/ },
-    ...(GROUP === 'exclusive' || GROUP === 'engines'
+    ...(GROUP === 'engine'
+      ? [
+          { name: `${ENGINE}-full`, use: { ...engine, ...session }, testIgnore: [/auth\.setup\.ts/, /\.exclusive\.spec\.ts/, /\.smoke\.spec\.ts/, ...(ENGINE === 'webkit-iphone' ? [] : [/\.phone\.spec\.ts/])], dependencies: ['setup'] },
+          { name: `${ENGINE}-exclusive`, use: { ...engine, ...session }, testMatch: /\.exclusive\.spec\.ts/, fullyParallel: false, workers: 1, dependencies: [`${ENGINE}-full`] },
+        ]
+      : []),
+    ...(GROUP === 'exclusive' || GROUP === 'engines' || GROUP === 'engine'
       ? []
       : [
           { name: 'chromium', use: { ...devices['Desktop Chrome'], ...session }, testIgnore: [/auth\.setup\.ts/, /\.exclusive\.spec\.ts/, /\.phone\.spec\.ts/, /\.smoke\.spec\.ts/], dependencies: ['setup'] },
           { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, ...session }, testMatch: /\.phone\.spec\.ts/, dependencies: ['setup'] },
         ]),
-    ...(GROUP === 'browsers' || GROUP === 'engines'
+    ...(GROUP === 'browsers' || GROUP === 'engines' || GROUP === 'engine'
       ? []
       : [{ name: 'exclusive', use: { ...devices['Desktop Chrome'], ...session }, testMatch: /\.exclusive\.spec\.ts/, fullyParallel: false, workers: 1, dependencies: GROUP === 'all' ? ['chromium', 'phone'] : ['setup'] }]),
     ...(GROUP === 'engines'

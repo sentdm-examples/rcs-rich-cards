@@ -17,7 +17,11 @@ export function formatPhone(phone: string): string {
   return match ? `+1 ${match[1]} ${match[2]} ${match[3]}` : phone;
 }
 
-export const dollars = (value: number): string => `$${value.toFixed(value < 0.01 ? 4 : 3).replace(/0+$/, '').replace(/\.$/, '')}`;
+// A price exactly as Sent reported it: every digit up to six, and at least two decimals, so 0.0125 is $0.0125 and never $0.013.
+export function dollars(value: number): string {
+  const [whole = '0', decimals = ''] = Number(value.toFixed(6)).toString().split('.');
+  return `$${whole}.${decimals.padEnd(2, '0')}`;
+}
 
 // What Sent says went wrong, followed by what to do about it. Sent's reason and the help for its code can say the same thing, and then it is shown once.
 export function whyText(reason: string | null, help: string | null): { reason: string | null; help: string | null } {

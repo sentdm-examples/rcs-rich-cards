@@ -11,7 +11,6 @@ import { startDemo } from './support/demo-server';
 const APP = 3412;
 const MOCK = 4412;
 const OUT = new URL('../docs/screenshots/', import.meta.url).pathname;
-process.env.E2E_MOCK_URL = `http://127.0.0.1:${MOCK}`;
 
 async function main() {
   mkdirSync(OUT, { recursive: true });

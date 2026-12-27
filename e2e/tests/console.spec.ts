@@ -250,3 +250,11 @@ test('START opts a number back in, the inbox says so, and the console sends to i
   await page.getByTestId('send').click();
   await expect(entryFor(page, phone)).toHaveCount(2, within(15_000));
 });
+
+test('the timeline shows the price exactly as Sent reported it', async ({ page, phone }) => {
+  await readyTemplate(page, 'Tasting reminder card', `Price ${phone}`);
+  await sendTo(page, phone);
+  const entry = entryFor(page, phone);
+  await expect(entry.getByTestId('status')).toHaveText('DELIVERED', within(15_000));
+  await expect(entry.getByTestId('price')).toHaveText('$0.0125', within(10_000));
+});

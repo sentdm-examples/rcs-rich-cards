@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { whyText } from '../lib/client/format.ts';
+import { dollars, whyText } from '../lib/client/format.ts';
+
+describe('dollars', () => {
+  test('shows every digit Sent reports, up to six, and at least two decimals', () => {
+    assert.equal(dollars(0.0125), '$0.0125');
+    assert.equal(dollars(0.0079), '$0.0079');
+    assert.equal(dollars(0.0237), '$0.0237');
+    assert.equal(dollars(0.024), '$0.024');
+    assert.equal(dollars(0.01), '$0.01');
+    assert.equal(dollars(1.5), '$1.50');
+    assert.equal(dollars(12), '$12.00');
+    assert.equal(dollars(0), '$0.00');
+    assert.equal(dollars(0.1 + 0.2), '$0.30');
+  });
+});
 
 describe('whyText', () => {
   test('shows a reason that the help repeats once, as the help', () => {
