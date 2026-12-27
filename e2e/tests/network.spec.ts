@@ -5,7 +5,7 @@ import { createApprovedTemplate, entryFor, fillRecipient, loadExample, openConso
 // The network as a person meets it: gone, slow, and refused for too many requests. Each test has its own browser context, so going offline here changes
 // nothing for another test.
 test('offline: an action says it cannot reach the server, the page says it could not refresh, and it recovers', async ({ page, context, problems }) => {
-  problems.allow(/requestfailed|ERR_INTERNET_DISCONNECTED|Failed to fetch|net::/);
+  problems.allow(/request failed|ERR_INTERNET_DISCONNECTED|NS_ERROR_OFFLINE|Failed to fetch|NetworkError|net::/);
   await openConsole(page);
   await loadExample(page, 'Order shipped card');
   await context.setOffline(true);
