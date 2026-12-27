@@ -200,8 +200,9 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-engines-${{ steps.playwright.outputs.version }}
-      - name: Install Firefox and WebKit
-        run: npx playwright install --with-deps firefox webkit
+      # The sign in step of the suite runs on Chromium, and the smoke tests on Firefox and WebKit.
+      - name: Install Chromium, Firefox and WebKit
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Smoke tests
         run: npm run e2e
         env:

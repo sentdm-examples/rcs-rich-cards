@@ -3,27 +3,28 @@
 import { LIMITS } from './limits.ts';
 
 // `{{name}}` is how a definition names a variable. Sent's own form, `{{0:variable}}`, is written by `toSentText`.
-const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g;
+// The name is captured as written, spaces included, and trimmed by the caller: a lazy group between two optional space runs backtracks badly.
+const PLACEHOLDER = /\{\{([^{}]*)\}\}/g;
 export const VARIABLE_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
 
 // The names a text uses, in order of first use.
 export function variablesIn(text: string): string[] {
   const names: string[] = [];
   for (const match of text.matchAll(PLACEHOLDER)) {
-    const name = match[1] ?? '';
+    const name = (match[1] ?? '').trim();
     if (!names.includes(name)) names.push(name);
   }
   return names;
 }
 
 export function substitute(text: string, values: Readonly<Record<string, string>>): string {
-  return text.replace(PLACEHOLDER, (whole, name: string) => (Object.hasOwn(values, name) ? (values[name] as string) : whole));
+  return text.replace(PLACEHOLDER, (whole, raw: string) => (Object.hasOwn(values, raw.trim()) ? (values[raw.trim()] as string) : whole));
 }
 
 // `{{name}}` becomes `{{n:variable}}`, where n is the position of the name in `names`.
 export function toSentText(text: string, names: readonly string[]): string {
-  return text.replace(PLACEHOLDER, (whole, name: string) => {
-    const index = names.indexOf(name);
+  return text.replace(PLACEHOLDER, (whole, raw: string) => {
+    const index = names.indexOf(raw.trim());
     return index < 0 ? whole : `{{${index}:variable}}`;
   });
 }

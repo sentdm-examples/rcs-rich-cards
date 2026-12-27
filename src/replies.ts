@@ -17,7 +17,9 @@ const normalize = (value: string): string => value.trim().replace(/\s+/g, ' ').t
 function candidates(text: string): string[] {
   const plain = normalize(text);
   const withoutPrefix = plain.replace(/^tapped:\s*/, '');
-  return [...new Set([plain, withoutPrefix, withoutPrefix.replace(/[.!]+$/, '')])];
+  let end = withoutPrefix.length;
+  while (end > 0 && (withoutPrefix[end - 1] === '.' || withoutPrefix[end - 1] === '!')) end -= 1;
+  return [...new Set([plain, withoutPrefix, withoutPrefix.slice(0, end)])];
 }
 
 export function matchReply(text: string, actions: readonly ResolvedAction[]): ReplyMatch | null {
