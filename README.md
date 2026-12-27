@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="RCS cards with SMS fallback: cards, carousels and suggested replies on the Sent API" width="100%">
+  <img src="docs/banner.svg" alt="RCS chips with SMS fallback: card and carousel content with suggested replies on the Sent API" width="100%">
 </p>
 
-# RCS Rich Cards for Sent: send RCS cards and carousels with automatic SMS fallback in TypeScript
+# RCS Rich Cards for Sent: card and carousel content as RCS text with suggestion chips, and an SMS fallback, in TypeScript
 
-**An open source TypeScript library and Next.js console that turn one card or carousel definition into a Sent template, a preview of the RCS message and of the SMS fallback, and an idempotent send.** It checks the limits Sent enforces, writes the readable SMS text for a recipient without RCS, verifies the signed webhooks for delivery and replies, and shows each message with its channel, status and price.
+**An open source TypeScript library and Next.js console that compose a card or carousel definition into a Sent template and send it as text with suggestion chips on RCS, with the SMS rendering of the same content as the automatic fallback.** It previews both versions, checks the limits Sent enforces, makes each send idempotent, verifies the signed webhooks for delivery and replies, and shows each message with its channel, status and price.
 
 <p>
   <a href="https://github.com/sentdm-examples/rcs-rich-cards/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sentdm-examples/rcs-rich-cards/actions/workflows/ci.yml/badge.svg"></a>
@@ -14,9 +14,9 @@
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-green.svg">
 </p>
 
-**Who it is for.** You want to send RCS messages with buttons and suggested replies and be sure that a recipient without RCS still gets a readable text. You write the message once, see both versions before you send, and keep a record of which channel each message used. It runs offline against a mock of Sent, so you can see a card delivered on RCS and the same card fall back to SMS without an account.
+**Who it is for.** You want to send RCS messages with suggestion chips and suggested replies, written as a card or a carousel, and be sure that a recipient without RCS still gets a readable text. You write the content once, see the RCS text with its chips and the SMS text before you send, and keep a record of which channel each message used. It runs offline against a mock of Sent, so you can see a message delivered on RCS and the same content fall back to SMS without an account.
 
-Looking for: RCS rich card examples, an RCS carousel with SMS fallback, automatic SMS fallback when RCS is not available, how to send an RCS message through an API, RCS suggested replies and suggestion chips, an RCS template with buttons, checking whether a number can receive RCS, checking whether an account has an RCS agent, handling RCS reply taps in a webhook, an idempotent send that survives retries, verifying a Standard Webhooks signature in TypeScript, previewing an RCS message and its SMS fallback, counting SMS segments of a fallback text, and testing RCS without a real phone.
+Looking for: RCS rich card and carousel content for the Sent API, a card or carousel definition that becomes RCS text with suggestion chips, automatic SMS fallback when RCS is not available, how to send an RCS message through an API, RCS suggested replies and suggestion chips, an RCS template with buttons, checking whether a number can receive RCS, checking whether an account has an RCS agent, handling RCS reply taps in a webhook, an idempotent send that survives retries, verifying a Standard Webhooks signature in TypeScript, previewing an RCS message and its SMS fallback, counting SMS segments of a fallback text, and testing RCS without a real phone.
 
 Key Sent integration files:
 
@@ -133,6 +133,7 @@ The screenshots are from `npm run demo`, so they show the local stand in for Sen
 | `DATABASE_URL` | Postgres connection string. Without it a SQLite file at `DATABASE_PATH` is used. |
 | `TRUST_PROXY` | Number of reverse proxies in front of the app, for the address the limits count. |
 | `DEMO_CONTROLS` | `true` shows the developer tools that drive the offline mock. Needs `SENT_BASE_URL`. |
+| `SENDS_PER_MINUTE` | Sends one address may make in a minute, 1 to 1000. The default is 20. |
 
 [`.env.example`](.env.example) lists every setting with its comment.
 
@@ -233,7 +234,7 @@ Details are in [docs/security.md](docs/security.md). [SECURITY.md](SECURITY.md) 
 
 **What is RCS Rich Cards for Sent?**
 
-An open source TypeScript library and console that compose one card or carousel definition into a Sent template and a send, with previews of the RCS message and of the SMS fallback.
+An open source TypeScript library and console that compose a card or carousel definition into a Sent template and a send. RCS recipients get the text with suggestion chips, and the SMS rendering of the same content is the fallback. The console previews both.
 
 **Who is it for?**
 
@@ -251,13 +252,13 @@ To send on RCS, yes: `GET /v3/channels` reports it in `data.rcs`, which is `null
 
 Leave `channel` out of the send. Sent routes per recipient and uses SMS when RCS cannot reach the number. The SMS text is the shared body of the template, which the library writes from the same definition.
 
-**What does a card look like on RCS?**
+**What does a card become on RCS?**
 
-Sent sends RCS as text with suggestion chips: the title in front, the description, the footer after it, up to four chips and a STOP chip that Sent adds. The preview in the console shows exactly that.
+Sent delivers RCS as text with suggestion chips, so the card is sent as that: the title in front, the description, the footer after it, up to four chips and a STOP chip that Sent adds. The preview in the console shows exactly that.
 
 **What happens to a carousel?**
 
-It is composed into one message of numbered cards, with a chip for the action of each of the first four cards. The same text, with every link and reply word written out, is the SMS fallback.
+It is composed into one message of numbered blocks of text, with a chip for the action of each of the first four cards. The same text, with every link and reply word written out, is the SMS fallback.
 
 **How are suggested replies handled?**
 

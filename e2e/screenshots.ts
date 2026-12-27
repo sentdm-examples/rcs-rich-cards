@@ -46,6 +46,7 @@ async function main() {
     await page.goto('/sign-in');
     await page.getByLabel('Passphrase').fill(PASSPHRASE);
     await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Compose once, send as RCS or SMS' }).waitFor();
     await page.goto('/?view=present');
     await page.getByTestId('rcs-state').waitFor();
     await settle();

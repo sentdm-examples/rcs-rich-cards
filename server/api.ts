@@ -92,7 +92,7 @@ export function createApi(deps: ApiDeps): Api {
   const { config, store, sent, sender, sessions, passphrase, now } = deps;
   const limiters: Record<'login' | 'sends' | 'reads' | 'writes', Limiter> = {
     login: createLimiter(10, 10 * 60_000, now),
-    sends: createLimiter(20, 60_000, now),
+    sends: createLimiter(config.sendsPerMinute, 60_000, now),
     // The page reads the state every two seconds, so a read limit has to leave room for a few open tabs behind one address.
     reads: createLimiter(300, 60_000, now),
     writes: createLimiter(60, 60_000, now),

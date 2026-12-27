@@ -32,6 +32,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     sandbox: false,
     sentBaseUrl: '',
     demoControls: false,
+    sendsPerMinute: 20,
     profileId: '',
     consolePassword: CONSOLE_PASSWORD,
     sessionSecret: SESSION_SECRET,

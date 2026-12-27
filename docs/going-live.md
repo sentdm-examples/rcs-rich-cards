@@ -66,6 +66,7 @@ RCS needs an agent that the carriers approve. Open the **RCS** tab of the Channe
 | `SENT_PROFILE_ID` | no | A sender profile (UUID) of the organization. Every request carries it as `x-profile-id` and only its events are applied. |
 | `SENT_BASE_URL` | no | Another API address, such as the offline mock. Empty means the real API. |
 | `BRAND_NAME` | no | Name shown in the console, 60 characters at most. Default Harbor Coffee Roasters. |
+| `SENDS_PER_MINUTE` | no | Sends one address may make in a minute, 1 to 1000. Default 20. |
 | `DATABASE_URL` or `POSTGRES_URL` | no | Postgres connection string. Required on Vercel. |
 | `DATABASE_POOL_MAX` | no | Connections in the pool, 1 to 50. Default 5, and 3 on Vercel. |
 | `DATABASE_PATH` | no | SQLite file when no Postgres URL is set. Default `./data/rcs-cards.db`. |

@@ -28,6 +28,7 @@ describe('defaults', () => {
       sandbox: false,
       sentBaseUrl: '',
       demoControls: false,
+      sendsPerMinute: 20,
       profileId: '',
       consolePassword: CONSOLE_PASSWORD,
       sessionSecret: SESSION_SECRET,

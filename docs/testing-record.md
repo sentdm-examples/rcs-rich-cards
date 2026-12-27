@@ -16,6 +16,13 @@ Run on 2026-12-27 on a development machine with Node 22.
 | Library from the packed repository | `npm pack`, then install in an empty project and run `scripts/readme-snippet.ts` against the mock in sandbox mode | Printed the chips and the SMS text, and the send was accepted. |
 | Demo | `npm run demo` | The card was delivered on RCS to the number with an RCS handset, delivered as SMS to the number without one, and the reply was in the inbox. |
 | Screenshots and GIF | `npm run screenshots` and `npm run demo:gif` | Five PNG files of 1280 by 800 pixels, each under 200 KB, and a GIF of 28 seconds, 800 pixels wide, under 2 MB. |
+| Browser suite, five times in a row | `npx playwright test -c e2e --retries=0`, five times, on one build | 56 passed each time (the sign in step and the 55 tests), with no retry and no failure. |
+| Browser suite, repeated | `--repeat-each=3` on the phone, agent, keyboard, console and security specs | 64 passed, with no retry and no failure. |
+| Render blueprint | `render.yaml` checked against Render's published JSON schema (`https://render.com/schema/render.yaml.json`) with Ajv | 0 errors. A control file with a misspelled runtime is refused by the same check. |
+
+## The flake that was fixed
+
+Two full runs had failed the phone test "a card is composed, created and sent from a phone": the message showed SMS fallback where RCS was expected. The cause was the name of a spec file. The tests that switch the RCS agent of the mock to not set up, or make the next RCS attempt fail, were in `exclusive.spec.ts`, and the Chrome project skips only files that end in `.exclusive.spec.ts`. They ran in the Chrome project in parallel with the other tests, so a send from another test could meet an agent that was switched off. The file is now `agent.exclusive.spec.ts`, so only the `exclusive` project runs it, after the others, with one worker. Repeating those tests also showed the console's own limit of 20 sends a minute stopping a send. The offline demo now sets `SENDS_PER_MINUTE` to 600, and the console keeps its default of 20.
 
 ## What the offline runs cover
 

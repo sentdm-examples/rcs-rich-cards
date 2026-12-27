@@ -10,6 +10,8 @@ export interface Config {
   sentBaseUrl: string;
   // The developer tools of the console, which drive the offline mock. Only with SENT_BASE_URL set.
   demoControls: boolean;
+  // Sends the console accepts from one address in a minute.
+  sendsPerMinute: number;
   // When set, every read and send is made as this sender profile (the x-profile-id header) and only its events are applied.
   profileId: string;
   consolePassword: string;
@@ -106,6 +108,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (sentBaseUrl && !/^https?:\/\//.test(sentBaseUrl)) problems.push('SENT_BASE_URL must start with http:// or https://');
   const demoControls = value('DEMO_CONTROLS') === 'true';
   if (demoControls && !sentBaseUrl) problems.push('DEMO_CONTROLS=true drives the offline mock, so SENT_BASE_URL has to name it');
+  const sendsPerMinute = integer('SENDS_PER_MINUTE', 20, 1, 1000);
 
   const port = integer('PORT', 3000, 1, 65535);
 
@@ -137,6 +140,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     sandbox: value('SENT_SANDBOX') === 'true',
     sentBaseUrl,
     demoControls,
+    sendsPerMinute,
     profileId: profileId.toLowerCase(),
     consolePassword,
     sessionSecret,

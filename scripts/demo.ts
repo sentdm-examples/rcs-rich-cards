@@ -164,6 +164,8 @@ export async function runDemo(argv: string[]): Promise<number> {
       SESSION_SECRET: randomBytes(48).toString('base64'),
       BRAND_NAME: 'Harbor Coffee Roasters',
       DEMO_CONTROLS: 'true',
+      // The browser suite sends from one address all the time, so the demo allows more sends a minute than a real console would.
+      SENDS_PER_MINUTE: '600',
       PUBLIC_BASE_URL: appUrl,
       PORT: String(appPort),
       TRUST_PROXY: '',

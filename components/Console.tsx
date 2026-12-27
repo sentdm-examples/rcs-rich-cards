@@ -64,7 +64,7 @@ export function Console({ present }: { present: boolean }) {
       <main id="main" tabIndex={-1} className="frame wide">
         <section className="band pad head">
           <div>
-            <p className="eyebrow">RCS cards with SMS fallback</p>
+            <p className="eyebrow">RCS text with chips, and SMS fallback</p>
             <h1>Compose once, send as RCS or SMS</h1>
             <p className="lede">One definition becomes the RCS text with its chips and the readable SMS text that goes out when RCS cannot deliver.</p>
           </div>

@@ -13,7 +13,7 @@ import { reply, setAgent } from './support/mock';
 const APP = 3413;
 const MOCK = 4413;
 const OUTPUT = new URL('../docs/demo.gif', import.meta.url).pathname;
-const MAX_BYTES = 2 * 1024 * 1024;
+const MAX_BYTES = 1_990_000;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function walk(page: Page) {
@@ -86,7 +86,7 @@ async function main() {
     // The walk has long pauses, so the video is sped up to land on 28 seconds whatever the machine's speed was.
     const seconds = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', join(dir, video)], { encoding: 'utf8' }).stdout);
     const speed = Math.max(1, seconds / 28);
-    for (const [width, fps] of [[800, 5], [800, 4], [800, 3]] as const) {
+    for (const [width, fps] of [[800, 5], [800, 4], [800, 3], [800, 2]] as const) {
       const filters = `setpts=PTS/${speed.toFixed(3)},fps=${fps},scale=${width}:-1:flags=lanczos`;
       spawnSync('ffmpeg', ['-y', '-i', join(dir, video), '-vf', `${filters},palettegen=max_colors=32:stats_mode=diff`, palette], { stdio: 'ignore' });
       spawnSync('ffmpeg', ['-y', '-i', join(dir, video), '-i', palette, '-lavfi', `${filters} [x]; [x][1:v] paletteuse=dither=none:diff_mode=rectangle`, OUTPUT], { stdio: 'ignore' });
