@@ -259,3 +259,15 @@ test('the timeline shows the price exactly as Sent reported it', async ({ page, 
   await expect(entry.getByTestId('status')).toHaveText('DELIVERED', within(15_000));
   await expect(entry.getByTestId('price')).toHaveText('$0.0125', within(10_000));
 });
+
+test('the font is fetched once and Firefox has no warning about an unused preload', async ({ page }) => {
+  const fonts: string[] = [];
+  const warnings: string[] = [];
+  page.on('request', (request) => void (request.url().endsWith('.woff2') && fonts.push(request.url())));
+  page.on('console', (message) => void (message.type() === 'warning' && warnings.push(message.text())));
+  await openConsole(page);
+  // A font preload made Firefox fetch the font twice and warn about it after about ten seconds.
+  await page.waitForTimeout(11_000);
+  expect(fonts, 'the font is requested once per page').toHaveLength(1);
+  expect(warnings).toEqual([]);
+});

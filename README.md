@@ -213,7 +213,7 @@ npm run e2e      # Playwright on Chrome against the offline demo
 ```
 
 - `npm test`: 697 unit and integration tests pass. They run the real library, the Sent SDK and signed webhooks against the mock of Sent: template limits and the second reading of them in the mock, SMS segment counts, previews, the send path with idempotency keys and Retry-After, reroutes from RCS to SMS, reply matching, signature vectors and replays, duplicate events, the stores on SQLite and Postgres, the API checks, and guards that fail on a secret, a key or a real number in the tree.
-- Playwright on Chrome: 141 tests pass in CI, at desktop width and at 390 by 844 with touch, with an axe scan of every page and state at both widths (no rule switched off), keyboard checks, and checks that a recipient's text stays text.
+- Playwright on Chrome: 142 tests pass in CI, at desktop width and at 390 by 844 with touch, with an axe scan of every page and state at both widths (no rule switched off), keyboard checks, and checks that a recipient's text stays text.
 - Firefox runs the whole suite in CI, with no retries. Firefox, WebKit and WebKit with an iPhone 13 profile also run a 5 test smoke subset.
 - A fresh clone job runs the steps of this README: the snippet above from the packed library, and `npm run demo`.
 - CI: `build`, `fresh clone`, `e2e (chrome)`, `e2e (firefox)`, `e2e (firefox and webkit smoke)`, `docker (amd64)`, `CodeQL` and `Dependency review`.
