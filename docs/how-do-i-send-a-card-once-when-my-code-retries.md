@@ -1,6 +1,6 @@
 # How do I send a card once when my code retries?
 
-Store an `Idempotency-Key` and the serialized request body before the first attempt, and reuse both byte for byte on every retry. Sent stores a successful answer for 24 hours and replays it for the same key and the same bytes. This library does that in `createSender`, and a `requestId` you choose makes a double click one send.
+To avoid a duplicate RCS message when your code retries, store an `Idempotency-Key` and the serialized request body before the first attempt, and reuse both byte for byte on every retry. Sent stores a successful answer for 24 hours and replays it for the same key and the same bytes. This library does that in `createSender`, and a `requestId` you choose makes a double click one send.
 
 ## The rules from the send endpoint page
 

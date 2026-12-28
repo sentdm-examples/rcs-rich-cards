@@ -11,6 +11,7 @@ Pages for developers who send RCS cards and carousels with automatic SMS fallbac
 - [How do I check whether a number can receive RCS?](how-do-i-check-whether-a-number-can-receive-rcs.md) The contact channels of one recipient and the predicted route.
 - [How do I see whether my account has an RCS agent?](how-do-i-see-whether-my-account-has-an-rcs-agent.md) `GET /v3/channels`, the statuses and the reason codes.
 - [How do I find out what an RCS message costs?](how-do-i-find-out-what-an-rcs-message-costs.md) Where Sent reports a price and how this repo stores it.
+- [What are the limits of an RCS card and a carousel?](what-are-the-limits-of-an-rcs-card-and-a-carousel.md) The standard's 2 to 10 cards, and the limits Sent enforces on the text, header, footer and chips.
 - [How do I send a card once when my code retries?](how-do-i-send-a-card-once-when-my-code-retries.md) Idempotency keys, stored request bytes and retries.
 - [How do I verify RCS webhooks and skip duplicates?](how-do-i-verify-rcs-webhooks-and-skip-duplicates.md) The signature, the replay window and the claim of an event id.
 - [How do I test RCS cards without a Sent account?](how-do-i-test-rcs-cards-without-a-sent-account.md) The demo, the offline mock and its control routes.

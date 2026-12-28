@@ -67,9 +67,9 @@ test('the README and the limits page carry no dates, no prices and no wording ab
   }
 });
 
-test('the docs name no other product', () => {
+test('the docs make no comparison with another product', () => {
   for (const file of ['README.md', ...docs.map((name) => `docs/${name}`)]) {
-    assert.doesNotMatch(read(file), /twilio|vonage|messagebird|infobip|sinch|plivo|telnyx|svix|google messages/i, file);
+    assert.doesNotMatch(read(file), /alternatives? to|unlike |better than|competitors?\b|\bvs\.? |compared (?:with|to) (?:other|another)/i, file);
   }
 });
 

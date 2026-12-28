@@ -1,6 +1,6 @@
 # How do I verify RCS webhooks and skip duplicates?
 
-Check the Standard Webhooks signature over the raw request bytes, reject a timestamp more than five minutes off, then claim the `webhook-id` once in the same transaction as the writes the event causes. `createWebhook` does all three and answers `200` for what it applied or already had, `401` for any failed check and `500` when it could not store the event so that Sent delivers it again.
+To verify an RCS webhook signature and skip duplicate events, check the Standard Webhooks signature over the raw request bytes, reject a timestamp more than five minutes off, then claim the `webhook-id` once in the same transaction as the writes the event causes. `createWebhook` does all three and answers `200` for what it applied or already had, `401` for any failed check and `500` when it could not store the event so that Sent delivers it again.
 
 ## The scheme
 

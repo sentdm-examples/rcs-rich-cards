@@ -31,7 +31,14 @@
     "carousel",
     "sms-fallback",
     "suggested-replies",
+    "suggestion-chips",
+    "rcs-messaging",
+    "typescript",
+    "open-source",
+    "idempotency",
+    "standard-webhooks",
     "sent",
+    "sent-dm",
     "webhooks"
   ],
   "scripts": {

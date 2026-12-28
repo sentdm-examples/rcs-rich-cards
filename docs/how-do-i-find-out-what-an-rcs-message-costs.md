@@ -1,6 +1,6 @@
 # How do I find out what an RCS message costs?
 
-Sent publishes no rate card through the API, so the cost of a message is read after the fact: from the `message.charged` webhook or from `GET /v3/messages/{id}`. Rates vary by channel and destination, and each SMS segment of a long fallback text is billed as a message, so see https://sent.dm/pricing for rates. This page gives no figures.
+Sent publishes no rate card through the API, so the price per message is read after the fact: from the `message.charged` webhook or from `GET /v3/messages/{id}`. Rates vary by channel and destination, and each SMS segment of a long fallback text is billed as a message, so see https://sent.dm/pricing for rates. This page gives no figures.
 
 ## Where a price appears
 

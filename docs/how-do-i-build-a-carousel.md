@@ -1,6 +1,6 @@
 # How do I build a carousel?
 
-Write it with `defineCarousel`: a title, an optional introduction and 2 to 10 cards, each with a title, a description, an optional picture and one action. In the RCS standard a carousel holds up to 10 rich cards that a person scrolls through. Sent does not currently send them, so this library composes a carousel into one text with numbered cards and the action of each of the first four cards as a suggestion chip.
+Write it in TypeScript with `defineCarousel`, with suggested replies as chips: a title, an optional introduction and 2 to 10 cards, each with a title, a description, an optional picture and one action. In the RCS standard a carousel holds up to 10 rich cards that a person scrolls through. Sent does not currently send them, so this library composes a carousel into one text with numbered cards and the action of each of the first four cards as a suggestion chip.
 
 ## 1. Define the carousel and preview both channels
 

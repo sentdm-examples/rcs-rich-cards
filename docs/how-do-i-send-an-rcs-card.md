@@ -1,6 +1,6 @@
 # How do I send an RCS card?
 
-Define a card with `defineCard`, validate it, publish it as a Sent template, wait until the template is approved, then send it with `channel` left out. Sent delivers RCS as text plus suggestion chips: rich cards of the RCS standard are not yet available through Sent, so a card goes out as its text with a header, a footer and up to four chips.
+Define a card with `defineCard`, validate it, publish it as a Sent template, wait until the template is approved, then send it through the API with `channel` left out, so that an SMS fallback applies to a recipient who cannot get RCS. Sent delivers RCS as text plus suggestion chips: rich cards of the RCS standard are not yet available through Sent, so a card goes out as its text with a header, a footer and up to four chips.
 
 ## 1. Define and validate the card
 

@@ -291,6 +291,7 @@ More answers are in [docs/faq.md](docs/faq.md).
 - [How do I check whether a number can receive RCS?](docs/how-do-i-check-whether-a-number-can-receive-rcs.md)
 - [How do I see whether my account has an RCS agent?](docs/how-do-i-see-whether-my-account-has-an-rcs-agent.md)
 - [How do I find out what an RCS message costs?](docs/how-do-i-find-out-what-an-rcs-message-costs.md)
+- [What are the limits of an RCS card and a carousel?](docs/what-are-the-limits-of-an-rcs-card-and-a-carousel.md)
 - [How do I send a card once when my code retries?](docs/how-do-i-send-a-card-once-when-my-code-retries.md)
 - [How do I verify RCS webhooks and skip duplicates?](docs/how-do-i-verify-rcs-webhooks-and-skip-duplicates.md)
 - [How do I test RCS cards without a Sent account?](docs/how-do-i-test-rcs-cards-without-a-sent-account.md)

@@ -1,6 +1,6 @@
 # How do I check whether a number can receive RCS?
 
-Ask Sent about the number: `GET /v3/contacts?phone=` returns the contact with `available_channels` (a comma separated list such as `sms,rcs`) and `default_channel`. RCS availability is a property of each recipient, so the account having an RCS agent is only half of the answer. A `404` means Sent has not met the number yet: it learns the channels of a number the first time it sees it.
+Ask the Sent API about the number: `GET /v3/contacts?phone=` returns the contact with `available_channels` (a comma separated list such as `sms,rcs`) and `default_channel`. RCS availability is a property of each recipient, so the account having an RCS agent is only half of the answer. A `404` means Sent has not met the number yet: it learns the channels of a number the first time it sees it.
 
 ## 1. Read the contact
 

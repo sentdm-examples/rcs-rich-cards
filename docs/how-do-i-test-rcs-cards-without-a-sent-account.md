@@ -1,6 +1,6 @@
 # How do I test RCS cards without a Sent account?
 
-Run the offline mock of Sent that ships in this repo: `npm run demo` starts it together with the console, `npm run mock:sent` starts only the mock, and `startMock` starts it inside a test. Point the app or the SDK at it with `SENT_BASE_URL`. The mock is a stand in, not Sent: nothing reaches a phone, the data is sample data and the state lives in memory.
+Run the offline mock of Sent that ships in this repo, which needs no RCS agent and no real phone: `npm run demo` starts it together with the console, `npm run mock:sent` starts only the mock, and `startMock` starts it inside a test. Point the app or the SDK at it with `SENT_BASE_URL`. The mock is a stand in, not Sent: nothing reaches a phone, the data is sample data and the state lives in memory.
 
 ## 1. Run the whole demo
 

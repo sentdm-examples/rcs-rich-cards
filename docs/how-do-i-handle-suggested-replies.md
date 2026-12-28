@@ -1,6 +1,6 @@
 # How do I handle suggested replies?
 
-A tap on a suggestion chip arrives as a `message.received` webhook event with the chip's reply text in `payload.text`. Sent's docs show the RCS example `Tapped: View order`. On SMS there are no chips, so the person types the reply word. `matchReply` maps both to the action of the card.
+A tap on a suggested reply, which Sent shows as a suggestion chip, arrives as a `message.received` webhook event with the chip's reply text in `payload.text`. Sent's docs show the RCS example `Tapped: View order`. On SMS there are no chips, so the person types the reply word. `matchReply` maps both to the action of the card.
 
 ## 1. Match a tap or a typed word to an action
 
