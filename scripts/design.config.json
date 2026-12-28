@@ -1,0 +1,194 @@
+{
+  "repo": "sentdm-examples/rcs-rich-cards",
+  "hero": {
+    "bannerAlt": "RCS chips with SMS fallback: card and carousel content with suggested replies on the Sent API",
+    "title": "RCS Rich Cards with SMS Fallback",
+    "lead": "An open source TypeScript library and Next.js console on <a href=\"https://sent.dm\">Sent</a> that send a card or carousel as RCS text with suggestion chips, and the same content as an SMS when RCS cannot deliver.",
+    "whatYouGet": [
+      "**Compose** one card or carousel, and preview its RCS text with chips and its SMS text.",
+      "**Send** once with an idempotency key, and let Sent fall back to SMS by itself.",
+      "**Track** each message by channel, status and price, and match every chip tap to its card."
+    ]
+  },
+  "pillsDir": "docs/assets",
+  "pills": [
+    {
+      "file": "pill-demo.svg",
+      "label": "Run the demo",
+      "href": "#run-the-console",
+      "primary": true
+    },
+    {
+      "file": "pill-add.svg",
+      "label": "Add it to your app",
+      "href": "#add-it-to-your-app"
+    },
+    {
+      "file": "pill-docs.svg",
+      "label": "Docs",
+      "href": "docs/README.md"
+    },
+    {
+      "file": "pill-deploy.svg",
+      "label": "Deploy",
+      "href": "#deploy"
+    }
+  ],
+  "badges": [
+    {
+      "alt": "CI status",
+      "workflow": "ci.yml",
+      "label": "CI"
+    },
+    {
+      "alt": "Node.js 22.13 or later",
+      "label": "Node",
+      "value": "22.13+"
+    },
+    {
+      "alt": "TypeScript strict mode",
+      "label": "TypeScript",
+      "value": "strict"
+    },
+    {
+      "alt": "License MIT",
+      "label": "license",
+      "value": "MIT"
+    },
+    {
+      "alt": "Next.js 16",
+      "label": "Next.js",
+      "value": "16"
+    }
+  ],
+  "outline": [
+    {
+      "from": "docs/src/banner.src.svg",
+      "to": "docs/banner.svg"
+    }
+  ],
+  "flow": {
+    "title": "How one card becomes a delivered message",
+    "desc": "Seven numbered steps between four actors. The console composes one card or carousel for your app. Your app validates the limits and publishes a template at Sent, and Sent approves it per channel. Your app sends with an Idempotency-Key and no channel, and Sent routes to RCS text with chips, or to SMS text. Sent posts signed webhooks with status and replies, your app verifies and claims each event id once, and the console shows the timeline and the reply inbox.",
+    "out": "docs/flow.svg",
+    "outNarrow": "docs/flow-narrow.svg",
+    "lanes": [
+      {
+        "label": "CONSOLE"
+      },
+      {
+        "label": "YOUR APP"
+      },
+      {
+        "label": "SENT",
+        "brand": true
+      },
+      {
+        "label": "RECIPIENT PHONE"
+      }
+    ],
+    "steps": [
+      {
+        "from": 0,
+        "to": 1,
+        "text": "Composes one card or carousel"
+      },
+      {
+        "from": 1,
+        "to": 2,
+        "text": "Validates, publishes the template",
+        "narrowLane": 1
+      },
+      {
+        "from": 2,
+        "to": 1,
+        "text": "Approves it per channel",
+        "narrowLane": 2
+      },
+      {
+        "from": 1,
+        "to": 2,
+        "text": "Sends with a key, no channel",
+        "narrowLane": 1
+      },
+      {
+        "from": 2,
+        "to": 3,
+        "text": "Routes: RCS text and chips, else SMS",
+        "narrowLane": 3,
+        "narrowText": "Shows RCS chips, or SMS text"
+      },
+      {
+        "from": 2,
+        "to": 1,
+        "text": "Signed webhooks: status, replies",
+        "narrowLane": 2
+      },
+      {
+        "from": 1,
+        "to": 0,
+        "text": "Timeline and reply inbox",
+        "narrowLane": 0
+      }
+    ]
+  },
+  "cards": {
+    "from": "docs/screenshots",
+    "out": "docs/cards",
+    "items": [
+      {
+        "file": "compose-card.png",
+        "label": "Compose",
+        "caption": "One definition, two previews: the RCS text with chips and the SMS text with links and reply words."
+      },
+      {
+        "file": "carousel.png",
+        "label": "Carousel",
+        "caption": "A carousel is one text of numbered cards, with a chip for the action of each of the first four."
+      },
+      {
+        "file": "timeline-rcs.png",
+        "label": "Timeline",
+        "caption": "The card was delivered on RCS. Each status arrives as a signed webhook, with channel and price."
+      },
+      {
+        "file": "reply-inbox.png",
+        "label": "Reply inbox",
+        "caption": "A tap on the Confirm chip is matched to the action of the card it answers."
+      },
+      {
+        "file": "agent-not-set-up.png",
+        "label": "No RCS agent",
+        "caption": "The account has no RCS agent, so the panel says so and the card goes out as its SMS text."
+      }
+    ]
+  },
+  "banner": {
+    "out": "docs/banner-mobile.svg",
+    "alt": "RCS chips with SMS fallback: card and carousel content with suggested replies on the Sent API",
+    "desc": "A card as RCS text with three suggestion chips, and the same content as the SMS text that goes out when RCS is not available.",
+    "label": "RCS RICH CARDS",
+    "title": [
+      "RCS chips with",
+      "SMS fallback."
+    ],
+    "subtitle": "Card and carousel content with suggested replies on Sent.",
+    "chips": [
+      "TypeScript",
+      "Next.js",
+      "RCS",
+      "SMS"
+    ],
+    "outcomes": [
+      {
+        "title": "RCS",
+        "code": "text and chips"
+      },
+      {
+        "title": "SMS fallback",
+        "code": "same content",
+        "dashed": true
+      }
+    ]
+  }
+}

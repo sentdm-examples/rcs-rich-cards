@@ -14,6 +14,13 @@ test('the README has 260 to 330 lines', () => {
   assert.ok(lines >= 260 && lines <= 330, `${lines} lines`);
 });
 
+test('the README shows the five screenshots as cards, two to a row, and both deploy buttons at 32 px', () => {
+  const cards = [...readme.matchAll(/<img src="docs\/cards\/([^"]+\.png)"[^>]*width="49%"/g)].map((match) => match[1] as string);
+  assert.equal(cards.length, 5);
+  for (const card of cards) assert.ok(existsSync(join(ROOT, 'docs/screenshots', card)), `${card} has no screenshot`);
+  assert.equal(readme.match(/<img src="https:\/\/(?:render\.com|vercel\.com)[^>]*height="32"/g)?.length, 2);
+});
+
 test('the README sections come in the order of the standard', () => {
   const headings = [...readme.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
   const wanted = ['Add it to your app', 'Run the console', 'Demo', 'How it works', 'Screenshots', 'Configuration', 'What is in the box', 'Deploy', 'Project layout', 'Testing', 'Security', 'FAQ', 'Questions the docs answer', 'Contributing', 'Related examples', 'License'];

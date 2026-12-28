@@ -29,7 +29,8 @@ Pages for developers who send RCS cards and carousels with automatic SMS fallbac
 ## Assets
 
 - [flow.svg](flow.svg) and [flow-narrow.svg](flow-narrow.svg) The path of a card from the definition to Sent and back through the webhook.
-- [banner.svg](banner.svg) The banner of the README.
+- [banner.svg](banner.svg) and [banner-mobile.svg](banner-mobile.svg) The banner of the README, wide and for phones. [src/banner.src.svg](src/banner.src.svg) is its source.
+- [assets/](assets/) The pill buttons of the README, and [cards/](cards/) the screenshots as cards. `npm run design` writes both.
 - [social-preview.svg](social-preview.svg) The social preview image.
 - [demo.gif](demo.gif) The console in the demo.
 - [screenshots/](screenshots/) Screenshots of the console.
