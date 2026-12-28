@@ -77,8 +77,8 @@ test('the docs make no comparison with another product', () => {
   }
 });
 
-test('the counts in the README are the ones of the runners', () => {
-  assert.match(readme, /`npm test`: \d+ unit and integration tests pass/);
-  assert.match(readme, /Playwright on Chrome: \d+ tests pass/);
-  assert.match(readme, /run a \d+ test smoke subset/);
+test('the README has no Testing section and states no test counts or test job names', () => {
+  assert.doesNotMatch(readme, /^## Testing/m);
+  assert.doesNotMatch(readme, /\b\d+ (?:unit and integration |Playwright |smoke )?tests?\b/i);
+  assert.doesNotMatch(readme, /e2e \(|smoke subset|Playwright on Chrome/);
 });
