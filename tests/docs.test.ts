@@ -9,12 +9,9 @@ const readme = read('README.md');
 const docs = readdirSync(join(ROOT, 'docs')).filter((name) => name.endsWith('.md'));
 const questions = docs.filter((name) => /^(how-do-i|why)-/.test(name));
 
-test('the README has 260 to 330 lines', () => {
+test('the README has 260 to 330 lines, five screenshot cards two to a row, and both deploy buttons at 32 px', () => {
   const lines = readme.split('\n').length;
   assert.ok(lines >= 260 && lines <= 330, `${lines} lines`);
-});
-
-test('the README shows the five screenshots as cards, two to a row, and both deploy buttons at 32 px', () => {
   const cards = [...readme.matchAll(/<img src="docs\/cards\/([^"]+\.png)"[^>]*width="49%"/g)].map((match) => match[1] as string);
   assert.equal(cards.length, 5);
   for (const card of cards) assert.ok(existsSync(join(ROOT, 'docs/screenshots', card)), `${card} has no screenshot`);
