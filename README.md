@@ -195,7 +195,7 @@ The package, the console, the mock and the deploy files come in one repository.
 - A Next.js console with a card and carousel composer, live previews of the RCS message and the SMS fallback, a send form with a recipient field and a number check, a channels panel that reads `GET /v3/channels`, a message timeline with status chips, and a suggested reply inbox.
 - An offline mock of Sent with an RCS capable mode and an RCS unavailable mode, a number without an RCS handset, a reroute from RCS to SMS, idempotent replays, a second reading of the template rules, and signed webhooks.
 - SQLite and Postgres stores behind one interface, `npm run setup:webhook`, a Dockerfile, a Render blueprint and a Vercel configuration.
-- Ten question pages, a manual test plan and a testing record under [docs](docs/README.md).
+- Ten question pages and a manual test plan under [docs](docs/README.md).
 
 ## Deploy
 
@@ -225,7 +225,7 @@ Every folder, and the files that decide what the app does.
 rcs-rich-cards/
 ├── .github/workflows/                CI, CodeQL and dependency review
 ├── app/, components/, server/        Pages and routes, the console, settings and stores
-├── docs/                             Guides, images and the testing record
+├── docs/                             Guides and images
 │   ├── how-*.md, what-*.md           One question per page
 │   ├── banner.svg, flow.svg          README images, with the mobile and narrow files
 │   └── assets/, cards/, src/         Pills, cards, banner source, screenshots/
@@ -243,18 +243,6 @@ rcs-rich-cards/
 ├── AGENTS.md, CONTRIBUTING.md        For people and tools that change the code
 └── Dockerfile, render.yaml, vercel.json, package.json
 ```
-
-## Testing
-
-`npm test`, `npm run check` (typecheck, lint, prose lint, tests, dependency audit) and `npm run e2e` run the suites, and CI runs them all.
-
-- `npm test`: 697 unit and integration tests pass. They run the real library, the Sent SDK and signed webhooks against the mock of Sent: template limits and the second reading of them in the mock, SMS segment counts, previews, the send path with idempotency keys and Retry-After, reroutes from RCS to SMS, reply matching, signature vectors and replays, duplicate events, the stores on SQLite and Postgres, the API checks, and guards that fail on a secret, a key or a real number in the tree.
-- Playwright on Chrome: 142 tests pass in CI, at desktop width and at 390 by 844 with touch, with an axe scan of every page and state at both widths (no rule switched off), keyboard checks, and checks that a recipient's text stays text.
-- Firefox runs the whole suite in CI, with no retries. Firefox, WebKit and WebKit with an iPhone 13 profile also run a 5 test smoke subset.
-- A fresh clone job runs the steps of this README: the snippet above from the packed library, and `npm run demo`.
-- CI: `build`, `fresh clone`, `e2e (chrome)`, `e2e (firefox)`, `e2e (firefox and webkit smoke)`, `docker (amd64)`, `CodeQL` and `Dependency review`.
-
-Every run, count and duration is in [docs/testing-record.md](docs/testing-record.md). [AGENTS.md](AGENTS.md) says how to add a test, and the [manual test plan](docs/manual-test-plan.md) has the steps for a person with a phone.
 
 ## Security
 

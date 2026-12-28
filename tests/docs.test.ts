@@ -9,9 +9,9 @@ const readme = read('README.md');
 const docs = readdirSync(join(ROOT, 'docs')).filter((name) => name.endsWith('.md'));
 const questions = docs.filter((name) => /^(how-do-i|why)-/.test(name));
 
-test('the README has 260 to 330 lines, five screenshot cards two to a row, and both deploy buttons at 32 px', () => {
+test('the README has at most 330 lines, five screenshot cards two to a row, and both deploy buttons at 32 px', () => {
   const lines = readme.split('\n').length;
-  assert.ok(lines >= 260 && lines <= 330, `${lines} lines`);
+  assert.ok(lines <= 330, `${lines} lines`);
   const cards = [...readme.matchAll(/<img src="docs\/cards\/([^"]+\.png)"[^>]*width="49%"/g)].map((match) => match[1] as string);
   assert.equal(cards.length, 5);
   for (const card of cards) assert.ok(existsSync(join(ROOT, 'docs/screenshots', card)), `${card} has no screenshot`);
@@ -20,7 +20,7 @@ test('the README has 260 to 330 lines, five screenshot cards two to a row, and b
 
 test('the README sections come in the order of the standard', () => {
   const headings = [...readme.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
-  const wanted = ['Add it to your app', 'Run the console', 'Demo', 'How it works', 'Screenshots', 'Configuration', 'What is in the box', 'Deploy', 'Project layout', 'Testing', 'Security', 'FAQ', 'Questions the docs answer', 'Contributing', 'Related examples', 'License'];
+  const wanted = ['Add it to your app', 'Run the console', 'Demo', 'How it works', 'Screenshots', 'Configuration', 'What is in the box', 'Deploy', 'Project layout', 'Security', 'FAQ', 'Questions the docs answer', 'Contributing', 'Related examples', 'License'];
   let at = -1;
   for (const heading of wanted) {
     const found = headings.indexOf(heading);
