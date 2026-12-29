@@ -189,17 +189,20 @@ describe('applying and deduplicating', () => {
     assert.equal((await store.getMessage('m1'))?.price, 0.5);
   });
 
-  test('a version 1 delivery deduplicates on X-Webhook-Event-ID', async () => {
+  test('a version 1 delivery is a duplicate when its body is, whatever event id, delivery id or timestamp its headers carry', async () => {
     const { handle } = setup();
     const body = statusBody('m1', 'DELIVERED', 'sms');
-    const v1 = (signedId: string) =>
+    const v1 = (signedId: string, eventId: string, at = NOW_S) =>
       new Request('http://localhost/webhooks/sent', {
         method: 'POST',
         body,
-        headers: { 'x-webhook-id': signedId, 'x-webhook-timestamp': String(NOW_S), 'x-webhook-signature': signPayload(body, signedId, String(NOW_S), SECRET), 'x-webhook-event-id': 'event-1' },
+        headers: { 'x-webhook-id': signedId, 'x-webhook-timestamp': String(at), 'x-webhook-signature': signPayload(body, signedId, String(at), SECRET), 'x-webhook-event-id': eventId },
       });
-    assert.deepEqual(await (await handle(v1('delivery-a'))).json(), { ok: true, applied: true });
-    assert.deepEqual(await (await handle(v1('delivery-b'))).json(), { ok: true, duplicate: true });
+    assert.deepEqual(await (await handle(v1('delivery-a', 'event-1'))).json(), { ok: true, applied: true });
+    assert.deepEqual(await (await handle(v1('delivery-b', 'event-1'))).json(), { ok: true, duplicate: true });
+    // A captured delivery replayed with another event id header, which the signature does not cover, cannot be made to count as a new event.
+    assert.deepEqual(await (await handle(v1('delivery-a', 'event-forged'))).json(), { ok: true, duplicate: true });
+    assert.deepEqual(await (await handle(v1('delivery-c', 'event-2', NOW_S + 5))).json(), { ok: true, duplicate: true });
   });
 
   test('an event that fails to apply releases the claim, rejects, and the redelivery is applied', async () => {

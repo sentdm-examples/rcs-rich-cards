@@ -11,6 +11,7 @@ This page lists what the code checks, with the file that checks it. To report a 
 - Every failure gets the same `401 Invalid signature`: a missing header, a malformed timestamp, an old timestamp, a wrong secret. A caller learns nothing about which check failed.
 - More than one secret can be configured, so a secret can be rotated without dropping deliveries. With none configured the endpoint answers `503` and applies nothing.
 - The event id (`webhook-id`) is claimed once, in the same transaction as the writes the event causes. A redelivery is answered `200` and applies nothing, and a failed write releases the claim so Sent's retry is applied. Only a failure to store answers `500`.
+- A version 1 webhook (`x-webhook-id`, `x-webhook-timestamp`, `x-webhook-signature`) names its event in `x-webhook-event-id`, which the signature does not cover, so a copy of a captured request could carry another one and be applied twice if that header were the key. The header is not used: a version 1 event is claimed under a hash of its signed body, so a redelivery is a duplicate whatever its headers say, and a forged header cannot make a new event.
 - The account id of an event is compared with the account behind the API key (read once from `GET /v3/me`, or `SENT_PROFILE_ID`). An event of another account is answered `200`, kept in a short list of 200 entries and not applied.
 - A body that is not JSON, or not an event this app uses, is answered `200` and ignored, because an error status makes Sent retry.
 

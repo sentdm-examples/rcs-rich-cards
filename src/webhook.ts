@@ -11,7 +11,7 @@
 import { HttpError, json, readBytes } from './http.ts';
 import { parseEvent } from './events.ts';
 import { applyEvent } from './ingest.ts';
-import { verifySignature, webhookHeaders } from './signature.ts';
+import { eventKey, verifySignature, webhookHeaders } from './signature.ts';
 import type { Store } from './store.ts';
 
 export interface WebhookDeps {
@@ -54,7 +54,7 @@ export function createWebhook(deps: WebhookDeps): (request: Request) => Promise<
     const own = await deps.accountId();
     if (event.accountId !== own) {
       await deps.store.recordUnattributed({
-        eventId: headers.eventId,
+        eventId: eventKey(headers, raw),
         accountId: event.accountId,
         event: event.kind,
         receivedAt: at.toISOString(),
@@ -65,7 +65,7 @@ export function createWebhook(deps: WebhookDeps): (request: Request) => Promise<
     }
 
     const outcome = await deps.store.atomically(async (ops) => {
-      if (!(await ops.claimEvent(headers.eventId, at.toISOString()))) return 'duplicate' as const;
+      if (!(await ops.claimEvent(eventKey(headers, raw), at.toISOString()))) return 'duplicate' as const;
       return applyEvent(ops, event, at);
     });
     return json(outcome === 'duplicate' ? { ok: true, duplicate: true } : { ok: true, [outcome]: true });

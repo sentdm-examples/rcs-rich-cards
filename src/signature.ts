@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export const REPLAY_WINDOW_SECONDS = 300;
 const MAX_CANDIDATES = 10;
@@ -13,15 +13,20 @@ export interface SignatureHeaders {
 const read = (headers: Headers, name: string) => headers.get(name)?.trim() ?? '';
 
 // The Standard Webhooks headers of a version 2 webhook, or the X-Webhook headers of a version 1 webhook.
-// `eventId` is what to deduplicate on: webhook-id on version 2, X-Webhook-Event-ID on version 1.
-export function webhookHeaders(headers: Headers): (SignatureHeaders & { eventId: string }) | null {
+// `eventId` is what to deduplicate on: webhook-id on version 2, which the signature covers. A version 1 delivery names its event in X-Webhook-Event-ID,
+// which the signature does not cover, so a copy of a captured delivery could carry another one. It has no `eventId`, and the caller uses the body, which
+// the signature does cover (see `eventKey`).
+export function webhookHeaders(headers: Headers): (SignatureHeaders & { eventId: string | null }) | null {
   const v2 = { signedId: read(headers, 'webhook-id'), timestamp: read(headers, 'webhook-timestamp'), signature: read(headers, 'webhook-signature') };
   if (v2.signedId && v2.timestamp && v2.signature) return { ...v2, eventId: v2.signedId };
   const v1 = { signedId: read(headers, 'x-webhook-id'), timestamp: read(headers, 'x-webhook-timestamp'), signature: read(headers, 'x-webhook-signature') };
-  const eventId = read(headers, 'x-webhook-event-id');
-  if (v1.signedId && v1.timestamp && v1.signature && eventId) return { ...v1, eventId };
+  if (v1.signedId && v1.timestamp && v1.signature) return { ...v1, eventId: null };
   return null;
 }
+
+// The key under which an event is claimed once: the signed webhook id of a version 2 delivery, and for version 1 a hash of the signed body, so that a
+// redelivery of the same event is a duplicate whatever its headers say, and a copy of a captured delivery cannot be made to count as a new event.
+export const eventKey = (headers: { eventId: string | null }, rawBody: Buffer): string => headers.eventId ?? `v1:${createHash('sha256').update(rawBody).digest('hex')}`;
 
 function keyOf(secret: string): Buffer {
   return Buffer.from(secret.replace(/^whsec_/, ''), 'base64');

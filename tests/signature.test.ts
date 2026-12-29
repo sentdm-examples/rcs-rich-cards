@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { describe, test } from 'node:test';
-import { REPLAY_WINDOW_SECONDS, signPayload, type SignatureHeaders, verifySignature, webhookHeaders } from '../src/signature.ts';
+import { eventKey, REPLAY_WINDOW_SECONDS, signPayload, type SignatureHeaders, verifySignature, webhookHeaders } from '../src/signature.ts';
 import { fakeSecret } from './helpers';
 
 const SECRET = fakeSecret('signature-test-secret-0123456789');
@@ -171,21 +171,28 @@ describe('webhookHeaders', () => {
     assert.deepEqual(webhookHeaders(v2()), { signedId: ID, timestamp: String(NOW), signature: 'v1,abc', eventId: ID });
   });
 
-  test('version 1 headers: the signed id and the event id are different headers', () => {
+  test('version 1 headers: the event id header is not read, because the signature does not cover it', () => {
     const headers = new Headers({ 'x-webhook-id': 'delivery-1', 'x-webhook-timestamp': String(NOW), 'x-webhook-signature': 'v1,abc', 'x-webhook-event-id': 'event-9' });
-    assert.deepEqual(webhookHeaders(headers), { signedId: 'delivery-1', timestamp: String(NOW), signature: 'v1,abc', eventId: 'event-9' });
+    assert.deepEqual(webhookHeaders(headers), { signedId: 'delivery-1', timestamp: String(NOW), signature: 'v1,abc', eventId: null });
+    assert.deepEqual(webhookHeaders(new Headers({ 'x-webhook-id': 'd', 'x-webhook-timestamp': String(NOW), 'x-webhook-signature': 'v1,abc' }))?.eventId, null);
   });
 
-  test('a version 1 delivery verifies with its signed id and deduplicates on its event id', () => {
+  test('a version 1 delivery verifies with its signed id and is claimed under a hash of its signed body', () => {
     const signed = signPayload(BODY, 'delivery-1', String(NOW), SECRET);
     const headers = webhookHeaders(new Headers({ 'x-webhook-id': 'delivery-1', 'x-webhook-timestamp': String(NOW), 'x-webhook-signature': signed, 'x-webhook-event-id': 'event-9' }));
     assert.ok(headers);
     assert.equal(verifySignature(Buffer.from(BODY), headers, SECRET, NOW), true);
-    assert.equal(headers.eventId, 'event-9');
+    const key = eventKey(headers, Buffer.from(BODY));
+    assert.match(key, /^v1:[0-9a-f]{64}$/);
+    // Another event id header, another delivery id or another timestamp does not make another key, and another body does.
+    const other = webhookHeaders(new Headers({ 'x-webhook-id': 'delivery-2', 'x-webhook-timestamp': String(NOW + 1), 'x-webhook-signature': 'v1,abc', 'x-webhook-event-id': 'event-10' }));
+    assert.equal(eventKey(other as NonNullable<typeof other>, Buffer.from(BODY)), key);
+    assert.notEqual(eventKey(headers, Buffer.from(`${BODY} `)), key);
   });
 
-  test('version 1 without an event id is not usable', () => {
-    assert.equal(webhookHeaders(new Headers({ 'x-webhook-id': 'd', 'x-webhook-timestamp': String(NOW), 'x-webhook-signature': 'v1,abc' })), null);
+  test('a version 2 delivery is claimed under its signed webhook id', () => {
+    const headers = webhookHeaders(v2());
+    assert.equal(eventKey(headers as NonNullable<typeof headers>, Buffer.from(BODY)), ID);
   });
 
   test('version 2 wins when both are present', () => {
@@ -195,7 +202,8 @@ describe('webhookHeaders', () => {
 
   test('a half version 2 set falls back to version 1 when that is complete', () => {
     const headers = new Headers({ 'webhook-id': ID, 'x-webhook-id': 'd', 'x-webhook-timestamp': String(NOW), 'x-webhook-signature': 'v1,abc', 'x-webhook-event-id': 'e' });
-    assert.equal(webhookHeaders(headers)?.eventId, 'e');
+    assert.equal(webhookHeaders(headers)?.eventId, null);
+    assert.equal(webhookHeaders(headers)?.signedId, 'd');
   });
 
   test('missing headers give null', () => {
