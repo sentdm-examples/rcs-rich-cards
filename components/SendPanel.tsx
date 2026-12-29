@@ -40,7 +40,9 @@ export function SendPanel({ message, hasErrors, names, values, onValues, templat
   const refresh = useTask();
   const send = useTask();
   const lookup = useTask();
-  const requestId = useRef<string>(crypto.randomUUID());
+  // One id names one logical send. It is kept while the answer of a send is lost, so pressing the button again cannot send twice, and it changes
+  // as soon as the template, the number, the mode or a value changes, because that is another send.
+  const request = useRef<{ key: string; id: string }>({ key: '', id: crypto.randomUUID() });
 
   const template = templates.find((entry) => canonical(entry.definition) === canonical(message)) ?? null;
   const normalized = normalizePhone(phone);
@@ -80,14 +82,17 @@ export function SendPanel({ message, hasErrors, names, values, onValues, templat
   async function submit() {
     if (!template || !normalized) return;
     setOutcome(null);
+    const key = JSON.stringify([template.id, normalized, mode, names.map((name) => ownValue(values, name) ?? '')]);
+    if (request.current.key !== key) request.current = { key, id: crypto.randomUUID() };
+    const requestId = request.current.id;
     const result = await send.run(() =>
       api<{ sendId: string; state: string; error: string | null; retryable: boolean; simulated: boolean }>('/api/sends', {
         method: 'POST',
-        body: { requestId: requestId.current, templateId: template.id, to: normalized, mode, values },
+        body: { requestId, templateId: template.id, to: normalized, mode, values },
       }),
     );
     if (!result.ok) return;
-    requestId.current = crypto.randomUUID();
+    request.current = { key: '', id: crypto.randomUUID() };
     const sent = result.value;
     if (sent.state === 'accepted') setOutcome({ tone: 'good', text: sent.simulated ? 'Sent checked the request and delivered nothing, because sandbox mode is on.' : 'Sent accepted the send. The timeline shows each step.' });
     else if (sent.state === 'uncertain') setOutcome({ tone: 'warn', text: `The outcome is unknown. ${sent.error ?? ''} Retry it from the timeline: the retry reuses the same key, so it cannot send twice.` });

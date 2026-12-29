@@ -51,3 +51,37 @@ test('the refusal for too many requests is shown in plain words and the button w
   await expect(page.getByRole('alert').filter({ hasText: 'Too many requests' })).toBeVisible();
   await expect(page.getByTestId('send')).toBeEnabled();
 });
+
+test('a send whose answer was lost can be repeated as it was, and changed into another send', async ({ page, phone, problems }) => {
+  problems.allow(/request failed|ERR_CONNECTION_RESET|NS_ERROR|Failed to fetch|NetworkError|net::/);
+  await openConsole(page);
+  await loadExample(page, 'Tasting reminder card');
+  await renameTemplate(page, `Lost answer ${phone}`);
+  await createApprovedTemplate(page);
+  await fillRecipient(page, phone);
+  // The request reaches the app and Sent, and the answer never reaches the page.
+  await page.route('**/api/sends', async (route) => {
+    await route.fetch();
+    await route.abort('connectionreset');
+  });
+  await page.getByTestId('send').click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Cannot reach the server' })).toBeVisible();
+  await page.unroute('**/api/sends');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('send-outcome')).toBeVisible();
+  await expect(entryFor(page, phone)).toHaveCount(1);
+  // The same again after another lost answer, but with another value: that is another send, and it must not be refused for its request id.
+  await page.route('**/api/sends', async (route) => {
+    await route.fetch();
+    await route.abort('connectionreset');
+  });
+  await page.getByLabel('Value for firstName').fill('Noor');
+  await page.getByTestId('send').click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Cannot reach the server' })).toBeVisible();
+  await page.unroute('**/api/sends');
+  await page.getByLabel('Value for firstName').fill('Ravi');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('send-outcome')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'requestId' })).toHaveCount(0);
+  await expect(entryFor(page, phone)).toHaveCount(3);
+});
