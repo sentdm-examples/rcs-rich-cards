@@ -108,8 +108,11 @@ async function applyConsent(ops: StoreOps, event: ConsentEvent): Promise<Outcome
 // show it. A template with no approved leg left takes the status of the decision that removed the last one, and an approval of a leg or of the
 // whole template clears what was said about it.
 const DECLINED = ['REJECTED', 'PAUSED', 'DISABLED', 'REVOKED', 'DELETED', 'PENDING_DELETION'];
+// These name a change of the template, not a state it is in: the status of the template stays what it was.
+const NOTICES = ['QUALITY_UPDATED', 'CATEGORY_UPDATED'];
 
 async function applyTemplate(ops: StoreOps, event: TemplateEvent, now: Date): Promise<Outcome> {
+  if (NOTICES.includes(event.status)) return 'ignored';
   const current = await ops.getTemplateBySentId(event.templateId);
   if (!current) return 'ignored';
   const channels = new Set(current.channels);
@@ -123,7 +126,7 @@ async function applyTemplate(ops: StoreOps, event: TemplateEvent, now: Date): Pr
   } else if (DECLINED.includes(event.status)) {
     if (event.channel) channels.delete(event.channel);
     declined[scope] = { status: event.status, reason: event.reason };
-    if (event.channel === null || channels.size === 0) status = event.status;
+    if (event.channel === null || (current.channels.length > 0 && channels.size === 0)) status = event.status;
   } else if (event.channel === null) {
     status = event.status;
   }

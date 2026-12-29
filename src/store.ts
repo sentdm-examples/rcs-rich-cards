@@ -33,13 +33,14 @@ export interface TemplateRecord {
   updatedAt: string;
 }
 
-// A template in one of these states is not sent by Sent whatever channels it is approved on. A rejected revision is not among them: an earlier
-// approved revision may still send (https://docs.sent.dm/start/webhooks/event-types).
-const SENDING_STOPPED: Record<string, true> = { PAUSED: true, DISABLED: true, REVOKED: true, DELETED: true, PENDING_DELETION: true };
+// A template in one of these states is not sent by Sent, whatever channels it was approved on. The app never edits a template, so a rejection has no
+// earlier approved revision to fall back on (https://docs.sent.dm/start/webhooks/event-types).
+const SENDING_STOPPED: Record<string, true> = { REJECTED: true, PAUSED: true, DISABLED: true, REVOKED: true, DELETED: true, PENDING_DELETION: true };
 export const isSendingStopped = (status: string): boolean => Object.hasOwn(SENDING_STOPPED, status);
 
-// True when a send may go out: the creation was simulated, or the template is approved on a channel and not stopped.
-export const isSendable = (template: Pick<TemplateRecord, 'simulated' | 'channels' | 'status'>): boolean => template.simulated || (template.channels.length > 0 && !isSendingStopped(template.status));
+// True when a send may go out: the creation was simulated, or Sent approved the template, on channels it names or as a whole, and has not stopped it.
+export const isSendable = (template: Pick<TemplateRecord, 'simulated' | 'channels' | 'status'>): boolean =>
+  template.simulated || (!isSendingStopped(template.status) && (template.channels.length > 0 || template.status === 'APPROVED'));
 
 export interface SendRecord {
   id: string;

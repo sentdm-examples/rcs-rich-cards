@@ -590,8 +590,8 @@ describe('what is refused before a call', () => {
     noCalls(r);
   });
 
-  test('a paused, disabled or deleted template is a 409 BUSINESS_005 and no call, whatever channels it is approved on', async () => {
-    for (const status of ['PAUSED', 'DISABLED', 'DELETED', 'PENDING_DELETION']) {
+  test('a rejected, paused, disabled or deleted template is a 409 BUSINESS_005 and no call, whatever channels it is approved on', async () => {
+    for (const status of ['REJECTED', 'PAUSED', 'DISABLED', 'DELETED', 'PENDING_DELETION']) {
       const r = await rig({ template: templateRecord(reminderCard, { channels: ['sms', 'rcs'], status }) });
       const error = await refused(r.sender.send(input()), 409, 'BUSINESS_005');
       assert.match(error.message, new RegExp(status.toLowerCase().replace('_', ' ')));
@@ -599,8 +599,8 @@ describe('what is refused before a call', () => {
     }
   });
 
-  test('a template whose revision was rejected can still be sent on the channels it is approved on', async () => {
-    const r = await rig({ template: templateRecord(reminderCard, { channels: ['sms'], status: 'REJECTED' }) });
+  test('a template that Sent approved as a whole, with no channel named, can be sent', async () => {
+    const r = await rig({ template: templateRecord(reminderCard, { channels: [], status: 'APPROVED' }) });
     assert.equal((await r.sender.send(input())).state, 'accepted');
   });
 

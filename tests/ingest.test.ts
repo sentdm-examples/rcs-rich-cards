@@ -605,11 +605,34 @@ describe('applyEvent: templates', () => {
     assert.equal(isSendable(record), true);
   });
 
-  test('a deleted template is not sendable, and a rejected whole template that keeps a leg still is', async () => {
-    const s = await pending(['sms'], 'APPROVED');
-    await applyEvent(s, templateEvent({ channel: null, status: 'REJECTED', reason: 'Policy' }), NOW);
-    assert.equal(isSendable((await s.getTemplate('tpl-reminder')) as TemplateRecord), true);
-    await applyEvent(s, templateEvent({ channel: null, status: 'DELETED' }), NOW);
+  test('a rejected or deleted whole template is not sendable, whatever legs it keeps', async () => {
+    for (const state of ['REJECTED', 'DELETED']) {
+      const s = await pending(['sms'], 'APPROVED');
+      await applyEvent(s, templateEvent({ channel: null, status: state, reason: 'Policy' }), NOW);
+      assert.equal(isSendable((await s.getTemplate('tpl-reminder')) as TemplateRecord), false, state);
+    }
+  });
+
+  test('an approval of the whole template, with no channel named, makes it sendable', async () => {
+    const s = await pending([], 'PENDING');
     assert.equal(isSendable((await s.getTemplate('tpl-reminder')) as TemplateRecord), false);
+    await applyEvent(s, templateEvent({ channel: null, status: 'APPROVED' }), NOW);
+    assert.equal(isSendable((await s.getTemplate('tpl-reminder')) as TemplateRecord), true);
+  });
+
+  test('a quality or category notice is not a state and changes nothing', async () => {
+    for (const state of ['QUALITY_UPDATED', 'CATEGORY_UPDATED']) {
+      const s = await pending(['sms'], 'APPROVED');
+      assert.equal(await applyEvent(s, templateEvent({ channel: null, status: state, reason: 'Quality changed from GREEN to YELLOW' }), NOW), 'ignored');
+      const record = (await s.getTemplate('tpl-reminder')) as TemplateRecord;
+      assert.equal(record.status, 'APPROVED');
+      assert.equal(isSendable(record), true);
+    }
+  });
+
+  test('a leg declined while the template is still in review does not change its status', async () => {
+    const s = await pending([], 'PENDING');
+    await applyEvent(s, templateEvent({ channel: 'rcs', status: 'REJECTED', reason: 'Policy' }), NOW);
+    assert.equal((await s.getTemplate('tpl-reminder'))?.status, 'PENDING');
   });
 });
