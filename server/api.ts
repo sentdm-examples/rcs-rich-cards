@@ -241,7 +241,7 @@ export function createApi(deps: ApiDeps): Api {
 
     try {
       // A request that changes state has to come from this site. The session cookie is SameSite=Lax as well.
-      if (!sameOrigin(req)) return json({ error: 'The request came from another site.', code: 'bad_origin' } satisfies ApiErrorBody, 403);
+      if (!sameOrigin(req, config.trustProxy)) return json({ error: 'The request came from another site.', code: 'bad_origin' } satisfies ApiErrorBody, 403);
       const { route, params } = found;
       if (route.access === 'session' && !sessions.valid(req.headers.get('cookie'), now())) return json({ error: 'Sign in first.', code: 'signed_out' } satisfies ApiErrorBody, 401);
       if (route.limit && !limiters[route.limit].hit(`${route.limit}:${clientAddress(req, config.trustProxy)}`)) {

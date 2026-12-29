@@ -69,8 +69,9 @@ export function isSecure(req: Request): boolean {
   return new URL(req.url).protocol === 'https:' || req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'https';
 }
 
-// The CSRF rule for state changing requests: when the browser sends an Origin, it must be this site.
-export function sameOrigin(req: Request): boolean {
+// The CSRF rule for state changing requests: when the browser sends an Origin, it must be this site. The host the proxy forwarded counts only when
+// TRUST_PROXY says a proxy writes that header, as for the client address.
+export function sameOrigin(req: Request, trustProxy: boolean | number | string = false): boolean {
   if (req.method === 'GET' || req.method === 'HEAD') return true;
   const origin = req.headers.get('origin');
   if (origin === null) return true;
@@ -80,7 +81,7 @@ export function sameOrigin(req: Request): boolean {
   } catch {
     return false;
   }
-  const forwarded = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const forwarded = typeof trustProxy === 'number' && trustProxy > 0 ? req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() : undefined;
   const own = req.headers.get('host') ?? new URL(req.url).host;
   return host === own || host === new URL(req.url).host || (forwarded !== undefined && forwarded !== '' && host === forwarded);
 }
