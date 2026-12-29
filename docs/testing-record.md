@@ -35,4 +35,6 @@ Two full runs had failed the phone test "a card is composed, created and sent fr
 
 ## Real Sent
 
-`GET /v3/channels`, `GET /v3/contacts?phone=`, `GET /v3/templates` and `GET /v3/me` were read with a read only call to check the field names against the docs. The account of that check had `rcs: null` in `GET /v3/channels`, so the console shows the RCS agent as not set up for it. No message, template, contact, profile, brand, campaign or webhook was created or changed.
+`GET /v3/channels`, `GET /v3/contacts?phone=`, `GET /v3/templates`, `GET /v3/templates/{id}`, `GET /v3/messages/{id}` and `GET /v3/me` were read with a read only call to check the field names against the docs. The account of that check had `rcs: null` in `GET /v3/channels`, so the console shows the RCS agent as not set up for it.
+
+The template reads showed that the `channels` list of a template names every channel its content could serve, whatever the review says: a template approved on SMS, rejected on WhatsApp and never reviewed on RCS listed all four. The review of each channel is in `versions[].channels`, and the console reads the approved channels from there. One `POST /v3/templates` with `sandbox: true` was sent with the payload of a card: Sent answered 201 with `X-Sandbox: true`, and the template list of the account had the same length afterwards. No message, template, contact, profile, brand, campaign or webhook was created or changed.

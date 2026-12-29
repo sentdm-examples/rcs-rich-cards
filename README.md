@@ -197,7 +197,7 @@ The package, the console, the mock and the deploy files come in one repository.
 - A Next.js console with a card and carousel composer, live previews of the RCS message and the SMS fallback, a send form with a recipient field and a number check, a channels panel that reads `GET /v3/channels`, a message timeline with status chips, and a suggested reply inbox.
 - An offline mock of Sent with an RCS capable mode and an RCS unavailable mode, a number without an RCS handset, a reroute from RCS to SMS, idempotent replays, a second reading of the template rules, and signed webhooks.
 - SQLite and Postgres stores behind one interface, `npm run setup:webhook`, a Dockerfile, a Render blueprint and a Vercel configuration.
-- Ten question pages and a manual test plan under [docs](docs/README.md).
+- Eleven question pages and a manual test plan under [docs](docs/README.md).
 
 ## Deploy
 

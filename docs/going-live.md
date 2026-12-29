@@ -52,7 +52,7 @@ RCS needs an agent that the carriers approve. Open the **RCS** tab of the Channe
 ## 5. Send for real
 
 1. Compose a card and publish it. In sandbox the template is simulated. Set `SENT_SANDBOX=false` and redeploy to publish it to Sent for review.
-2. Wait for `templates.approved`. Approval is per channel.
+2. Wait for `templates.approved`. Sent reviews each channel on its own, so a template can be approved on SMS while WhatsApp rejects it and RCS has not been reviewed. The console lists only the channels Sent approved, shows a rejected channel with Sent's reason, and sends once one channel is approved. **Check status** reads the review again when a webhook is late.
 3. Send to your own number first, on automatic routing, and watch the timeline. Follow the [manual test plan](manual-test-plan.md) with an RCS capable handset and one without.
 
 ## Environment variables
