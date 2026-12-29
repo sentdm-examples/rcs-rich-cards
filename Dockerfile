@@ -16,12 +16,13 @@ ENV NODE_ENV=production \
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
-COPY docker-entrypoint.sh ./
 # A checkout can hold files that only their owner may read (mode 600), and COPY keeps modes. The app runs as the node user, so
 # everything under /app has to be readable and every directory searchable, or public/ (the font) answers 500.
-RUN chmod -R a+rX /app && chmod +x docker-entrypoint.sh && mkdir -p /app/data
+# /app/data is owned by node, and a named volume copies that owner the first time it is mounted. A bind mount keeps the owner of its folder: give it to uid 1000.
+RUN chmod -R a+rX /app && mkdir -p /app/data && chown node:node /app/data
 VOLUME /app/data
+USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://localhost:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-ENTRYPOINT ["./docker-entrypoint.sh"]
+# node runs the server itself, with no shell or wrapper in front of it, so that the SIGTERM of docker stop and of a deploy reaches it and it stops at once.
 CMD ["node", "server.js"]

@@ -27,7 +27,7 @@ docker build -t rcs-rich-cards .
 docker run -p 3000:3000 --env-file .env -v rcs-data:/app/data rcs-rich-cards
 ```
 
-Without `DATABASE_URL` the container keeps a SQLite file under `/app/data`, so mount that folder. Behind a proxy set `TRUST_PROXY` to the number of proxies that append to `X-Forwarded-For`. `GET /healthz` answers when the process is up.
+Without `DATABASE_URL` the container keeps a SQLite file under `/app/data`, so mount that folder. The container runs as the `node` user (uid 1000): a named volume gets that owner by itself, and a folder of the host that you mount has to belong to uid 1000. `docker stop` ends the app at once with exit code 0, after the requests that run have finished. Behind a proxy set `TRUST_PROXY` to the number of proxies that append to `X-Forwarded-For`. `GET /healthz` answers when the process is up.
 
 ## 3. Create the webhook, then set its secret
 

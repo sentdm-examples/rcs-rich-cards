@@ -169,6 +169,15 @@ jobs:
           code=$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:3000/webhooks/sent)
           echo "GET webhook: $code"
           [ "$code" = 405 ] || [ "$code" = 503 ]
+      - name: Stop the container, which has to end at once with exit code 0
+        run: |
+          started=$(date +%s)
+          docker stop cards
+          took=$(( $(date +%s) - started ))
+          code=$(docker inspect --format '{{.State.ExitCode}}' cards)
+          echo "stopped in $took s with exit code $code"
+          [ "$code" = 0 ]
+          [ "$took" -lt 8 ]
       - name: Show the log and stop the container
         if: always()
         run: |

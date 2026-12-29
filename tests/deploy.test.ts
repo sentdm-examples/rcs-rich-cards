@@ -100,12 +100,15 @@ test('.env.example lists every variable that server/config.ts reads, and its sec
   assert.match(example, /^SENT_SANDBOX=true$/m);
 });
 
-test('the Dockerfile makes /app readable for the node user, because COPY keeps the modes of the checkout', () => {
+test('the Dockerfile makes /app readable for the node user, runs node itself as that user, and owns the data folder', () => {
   const docker = read('Dockerfile');
   assert.match(docker, /chmod -R a\+rX \/app/);
   assert.match(docker, /HEALTHCHECK[^\n]*\/healthz/);
-  assert.match(docker, /ENTRYPOINT \["\.\/docker-entrypoint\.sh"\]/);
-  assert.match(read('docker-entrypoint.sh'), /exec runuser -u node --/);
+  assert.match(docker, /^USER node$/m);
+  assert.match(docker, /chown node:node \/app\/data/);
+  assert.match(docker, /^CMD \["node", "server\.js"\]$/m);
+  assert.doesNotMatch(docker, /ENTRYPOINT|runuser|setpriv|gosu|su-exec/, 'a wrapper stays PID 1 and kills the app when the container stops');
+  assert.equal(existsSync(new URL('../docker-entrypoint.sh', import.meta.url)), false);
   assert.ok(docker.indexOf('chmod -R a+rX /app') > docker.lastIndexOf('COPY '), 'the chmod has to come after the last COPY');
 });
 
