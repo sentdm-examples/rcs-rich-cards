@@ -109,6 +109,8 @@ test('the Dockerfile makes /app readable for the node user, runs node itself as 
   assert.match(docker, /^CMD \["node", "server\.js"\]$/m);
   assert.doesNotMatch(docker, /ENTRYPOINT|runuser|setpriv|gosu|su-exec/, 'a wrapper stays PID 1 and kills the app when the container stops');
   assert.equal(existsSync(new URL('../docker-entrypoint.sh', import.meta.url)), false);
+  assert.match(docker, /NEXT_OUTPUT=standalone/);
+  assert.match(read('next.config.ts'), /NEXT_OUTPUT === 'standalone'/);
   assert.ok(docker.indexOf('chmod -R a+rX /app') > docker.lastIndexOf('COPY '), 'the chmod has to come after the last COPY');
 });
 

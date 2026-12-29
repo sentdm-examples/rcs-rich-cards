@@ -1,7 +1,8 @@
 import type { NextConfig } from 'next';
 
 const config: NextConfig = {
-  output: 'standalone',
+  // The image copies the standalone server. `next start` warns when this is set, so only the Docker build sets it.
+  ...(process.env.NEXT_OUTPUT === 'standalone' && { output: 'standalone' as const }),
   turbopack: { root: process.cwd() },
   serverExternalPackages: ['pg'],
   poweredByHeader: false,

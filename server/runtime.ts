@@ -22,3 +22,10 @@ export function getShutdown(): Shutdown {
   });
   return globalStore.__rcsShutdown;
 }
+
+// The standalone server ends on SIGTERM at once, with code 143. This lets the requests that run finish, closes the store and exits with 0. In development
+// Next.js handles the signals itself.
+export function installShutdownSignals(): void {
+  if (process.env.NODE_ENV !== 'production') return;
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => void getShutdown().stop());
+}

@@ -4,7 +4,8 @@ COPY package.json package-lock.json ./
 # The prepare script builds the library from src/, which is not copied yet, and the image runs the console, not the library.
 RUN npm ci --ignore-scripts
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_OUTPUT=standalone
 RUN npm run build
 
 FROM node:22-slim
