@@ -35,7 +35,7 @@ Nothing outside `src/sent.ts` imports the Sent SDK, so a test hands the library 
 
 ## The console
 
-- `app/` holds the pages and the routes. `app/page.tsx` is the console behind the sign in, `app/sign-in/` the sign in page, `app/api/[...path]/route.ts` the JSON API, `app/webhooks/sent/route.ts` the webhook and `app/healthz/route.ts` a liveness check.
+- `app/` holds the pages and the routes. `app/page.tsx` is the console behind the sign in, `app/sign-in/` the sign in page, `app/api/[...path]/route.ts` the JSON API, `app/webhooks/sent/route.ts` the webhook and `app/healthz/route.ts` the health check, which answers 503 when the start failed.
 - `components/` is the console UI: the composer, the preview of both channels, the issues list, the send panel, the capability panel, the reply inbox and the timeline of a message.
 - `lib/client/` holds the view types shared by the API and the UI, and the browser side helpers for calling the API.
 - `proxy.ts` sets the Content Security Policy with a nonce for each request. `instrumentation.ts` starts the runtime when the server boots, so a configuration error shows in the log at startup.

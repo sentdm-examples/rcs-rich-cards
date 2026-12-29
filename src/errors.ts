@@ -25,7 +25,14 @@ const REASON_HELP: Record<string, string> = {
 
 export const reasonHelp = (code: string | null | undefined): string | null => (code && REASON_HELP[code]) || null;
 
-export const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+// The text of an error. A connection that fails on both addresses of `localhost` is an AggregateError with an empty message, and the startup message said
+// "Cannot open the database at DATABASE_URL: ." about it, so an error with no message gives the messages of its causes, or its code or name.
+export function errorMessage(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  if (error.message) return error.message;
+  if (error instanceof AggregateError && error.errors.length > 0) return [...new Set(error.errors.map(errorMessage))].join('; ');
+  return 'code' in error && typeof error.code === 'string' && error.code ? error.code : error.name;
+}
 
 export class SentApiError extends Error {
   constructor(

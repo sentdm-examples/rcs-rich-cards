@@ -58,6 +58,7 @@ class SqliteBackend implements Backend {
 export class SqliteStore extends SqlStore {
   constructor(path: string) {
     super(new SqliteBackend(path));
-    void this.pruneEvents(new Date(Date.now() - EVENT_RETENTION_MS));
+    // Old claims are removed in the background. A store that is closed at once, or a file that cannot be written, must not turn that into a crash.
+    this.pruneEvents(new Date(Date.now() - EVENT_RETENTION_MS)).catch(() => undefined);
   }
 }
