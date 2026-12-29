@@ -383,8 +383,17 @@ export function createMock(options: Partial<MockOptions> & { webhookSecret: stri
     return emit('message', `message.${message.status.toLowerCase()}`, payload, randomUUID(), 1, afterMs);
   }
 
+  // A text of GSM-7 characters fits one segment up to 160 units and 153 units per segment after that (an extension character is 2 units). One
+  // character outside GSM-7 makes the text UCS-2: 70 characters in one segment and 67 per segment after that.
+  function smsSegments(text: string): number {
+    const gsm = /^[A-Za-z0-9 \r\n@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-./:;<=>?¡ÄÖÑÜ§¿äöñüà\f^{}\\[~\]|€]*$/;
+    if (!gsm.test(text)) return text.length <= 70 ? 1 : Math.ceil(text.length / 67);
+    const units = [...text].reduce((sum, char) => sum + ('\f^{}\\[~]|€'.includes(char) ? 2 : 1), 0);
+    return units <= 160 ? 1 : Math.ceil(units / 153);
+  }
+
   function emitCharge(message: MockMessage, channel: string, afterMs: number) {
-    const segments = channel === 'sms' ? Math.max(1, Math.ceil((message.body ?? '').length / 153)) : 1;
+    const segments = channel === 'sms' ? smsSegments(message.body ?? '') : 1;
     const price = Math.round((SAMPLE_PRICE[channel] ?? 0) * segments * 1e6) / 1e6;
     message.price = (message.price ?? 0) + price;
     emit(

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { toTemplatePayload } from '../src/compose.ts';
+import { defineCard } from '../src/model.ts';
 import { EXAMPLES } from '../src/examples.ts';
 import { verifySignature, webhookHeaders } from '../src/signature.ts';
 import { checkDefinition, type MockSent, MOCK_API_KEY, NO_RCS_NUMBER, RCS_NUMBER, startMock } from '../scripts/mock-sent';
@@ -201,6 +202,28 @@ describe('the API of the mock', () => {
     assert.equal(answer.status, 200);
     for (const key of ['id', 'phone', 'channel', 'message_body', 'status', 'direction', 'price', 'active_contact_price', 'reason_code']) assert.ok(key in answer.json.data, key);
     assert.equal((await call('GET', `/v3/messages/${'0'.repeat(8)}-0000-0000-0000-000000000000`)).status, 404);
+  });
+
+  test('an SMS is charged by segment as the docs count them: one up to 160 GSM characters and 70 UCS-2, then 153 and 67', async () => {
+    // The text of the SMS is the title, a line break and the description, so a description of n characters makes a text of n + 6.
+    const segmentsOf = async (name: string, text: string) => {
+      const message = defineCard({ name, title: 'Hello', description: text, actions: [] });
+      const created = await call('POST', '/v3/templates', toTemplatePayload(message, { optOutLine: false }), { 'idempotency-key': `key-${name}` });
+      assert.equal(created.status, 201, JSON.stringify(created.json));
+      const id = created.json.data.id as string;
+      await until(async () => ((await call('GET', `/v3/templates/${id}`)).json.data.channels.length === 3 ? true : null), 'approval');
+      const before = received.length;
+      await call('POST', '/v3/messages', { to: [NO_RCS_NUMBER], channel: ['sms'], template: { id, parameters: {} } }, { 'idempotency-key': `seg-${name}` });
+      const event = await until(async () => received.slice(before).map((entry) => JSON.parse(entry.raw)).find((body) => body.event === 'message.charged') ?? null, 'the charge');
+      return event.payload.segments as number;
+    };
+    assert.equal(await segmentsOf('Seg gsm 154', 'a'.repeat(148)), 1);
+    assert.equal(await segmentsOf('Seg gsm 160', 'a'.repeat(154)), 1);
+    assert.equal(await segmentsOf('Seg gsm 161', 'a'.repeat(155)), 2);
+    assert.equal(await segmentsOf('Seg gsm 306', 'a'.repeat(300)), 2);
+    assert.equal(await segmentsOf('Seg gsm 307', 'a'.repeat(301)), 3);
+    assert.equal(await segmentsOf('Seg ucs 70', `\u00e7\u0107${'a'.repeat(62)}`), 1);
+    assert.equal(await segmentsOf('Seg ucs 71', `\u00e7\u0107${'a'.repeat(63)}`), 2);
   });
 
   test('a fault makes the next send answer 429 with Retry-After, then the one after succeeds', async () => {
