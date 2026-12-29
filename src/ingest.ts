@@ -67,9 +67,10 @@ async function applyStatus(ops: StoreOps, event: StatusEvent): Promise<Outcome> 
   return 'applied';
 }
 
+// A charge that beats the first status or the answer to the send is kept on a stub, as a status is, and the send fills the stub in.
 async function applyCharge(ops: StoreOps, event: ChargedEvent): Promise<Outcome> {
-  const current = await ops.getMessage(event.messageId);
-  if (!current || current.charges.includes(event.chargeId)) return 'ignored';
+  const current = (await ops.getMessage(event.messageId)) ?? stubMessage(event.messageId, '', event.at);
+  if (current.charges.includes(event.chargeId)) return 'ignored';
   await ops.saveMessage({ ...current, charges: [...current.charges, event.chargeId], price: Math.round(((current.price ?? 0) + event.price) * 1e6) / 1e6, updatedAt: later(event.at, current.updatedAt) });
   return 'applied';
 }

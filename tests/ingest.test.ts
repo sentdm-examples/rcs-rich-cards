@@ -305,8 +305,17 @@ describe('applyEvent: status', () => {
 });
 
 describe('applyEvent: charges', () => {
-  test('a charge for an unknown message is ignored', async () => {
-    assert.equal(await applyEvent(store(), charged(), NOW), 'ignored');
+  test('a charge for a message that no event or send has named is kept on a stub, and the status that follows keeps the price', async () => {
+    const s = store();
+    assert.equal(await applyEvent(s, charged({ price: 0.0125 }), NOW), 'applied');
+    assert.equal((await s.getMessage('msg-1'))?.sendId, '');
+    assert.deepEqual(await s.listMessages(10), []);
+    await applyEvent(s, status(), NOW);
+    const message = await s.getMessage('msg-1');
+    assert.equal(message?.price, 0.0125);
+    assert.deepEqual(message?.charges, ['chg-1']);
+    assert.equal(message?.status, 'DELIVERED');
+    assert.equal(await applyEvent(s, charged({ price: 0.0125 }), NOW), 'ignored');
   });
 
   test('adds the price and the charge id once', async () => {
