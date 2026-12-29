@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, test } from 'node:test';
+import pg from 'pg';
 import { PostgresStore } from '../server/postgres-store';
 import { SqliteStore } from '../server/sqlite-store';
 import type { SqlStore } from '../server/sql-store';
@@ -389,3 +390,40 @@ for (const backend of backends) {
     });
   });
 }
+
+test('Postgres: a connection lost while a transaction runs rejects that call and does not end the process', { skip: process.env.TEST_DATABASE_URL ? undefined : 'set TEST_DATABASE_URL' }, async () => {
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  url.searchParams.set('application_name', 'rcs_lost_connection_test');
+  const store = await PostgresStore.connect(url.toString(), 3);
+  const admin = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
+  admin.on('error', () => undefined);
+  await admin.connect();
+  const killer = setInterval(() => void admin.query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'rcs_lost_connection_test'").catch(() => undefined), 40);
+  let finished = 0;
+  let rejected = 0;
+  try {
+    await Promise.all(
+      Array.from({ length: 12 }, (_, worker) =>
+        (async () => {
+          for (let round = 0; round < 25; round += 1) {
+            try {
+              await store.atomically(async (ops) => {
+                const message = (await ops.getMessage(`lost-${worker}`)) ?? stubMessage(`lost-${worker}`, PHONE, t(1));
+                await ops.saveMessage({ ...message, charges: [...message.charges, `charge-${round}`] });
+                await ops.claimEvent(`lost-${worker}-${round}`, t(1));
+              });
+              finished += 1;
+            } catch {
+              rejected += 1;
+            }
+          }
+        })(),
+      ),
+    );
+  } finally {
+    clearInterval(killer);
+    await admin.end();
+    await store.close();
+  }
+  assert.equal(finished + rejected, 300);
+});

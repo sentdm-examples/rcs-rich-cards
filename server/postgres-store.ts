@@ -89,7 +89,10 @@ export class PostgresStore extends SqlStore {
       idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 10_000,
     });
+    // An idle client reports a lost connection to the pool, but a client that is checked out for a transaction reports it on itself, and an error
+    // event with no listener ends the process. The query that was running fails with its own error, which the caller handles.
     pool.on('error', () => undefined);
+    pool.on('connect', (client) => client.on('error', () => undefined));
     const backend = new PostgresBackend(pool);
     try {
       await backend.createSchema();
