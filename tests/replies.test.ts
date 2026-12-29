@@ -132,3 +132,10 @@ describe('isOptOutText and isOptInText', () => {
     assert.equal(isOptInText('START!'), false);
   });
 });
+
+describe('matchReply: Unicode normalization', () => {
+  test('a tap in the other normalization form of the label matches', () => {
+    const actions = resolveActions(defineCard({ name: 'n', title: 't', description: 'd', actions: [{ type: 'reply', label: 'Caf\u00e9', keyword: 'CAFE' }] }));
+    assert.equal(matchReply('Cafe\u0301', actions)?.via, 'label');
+  });
+});

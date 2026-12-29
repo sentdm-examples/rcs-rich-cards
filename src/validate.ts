@@ -6,11 +6,13 @@ import { compose, type ComposeOptions, type ResolvedAction } from './compose.ts'
 import { LIMITS, RESERVED_KEYWORDS } from './limits.ts';
 import type { Action, Issue, RichMessage } from './model.ts';
 import { normalizePhone } from './phone.ts';
-import { hasEmoji, hasMarkup, hasNewline, hasPlaceholder, smsLength, substitute, VARIABLE_NAME, variablesIn, wordCount } from './text.ts';
+import { hasEmoji, hasHidden, hasMarkup, hasNewline, hasPlaceholder, smsLength, substitute, toSentText, VARIABLE_NAME, variablesIn, wordCount } from './text.ts';
 
 export const hasErrors = (issues: readonly Issue[]): boolean => issues.some((issue) => issue.severity === 'error');
 
 const KEYWORD = /^[A-Z0-9]{1,20}$/;
+// A call button number: a plus, then ASCII digits that may be grouped with spaces, dots, dashes and brackets.
+const CALL_NUMBER = /^\+[0-9][0-9 ().-]*$/;
 
 export function validate(message: RichMessage, options: ComposeOptions = {}): Issue[] {
   const issues: Issue[] = [];
@@ -18,11 +20,15 @@ export function validate(message: RichMessage, options: ComposeOptions = {}): Is
   const error = (path: string, rule: string, text: string) => add('error', path, rule, text);
   const warn = (path: string, rule: string, text: string) => add('warning', path, rule, text);
 
+  // The length and the formatting characters are those of the text Sent stores, where `{{name}}` is `{{0:variable}}`: a variable named order_id is not
+  // markup, and a variable takes 14 characters of a header and not the 5 it takes here.
   const staticText = (path: string, value: string, what: string, max: number) => {
-    if (value.length > max) error(path, `${what}-too-long`, `The ${what} is ${value.length} characters. Sent allows ${max}.`);
+    const stored = toSentText(value, variablesIn(value));
+    if (stored.length > max) error(path, `${what}-too-long`, `The ${what} is ${stored.length} characters. Sent allows ${max}.`);
     if (hasNewline(value)) error(path, `${what}-newline`, `The ${what} cannot contain a line break.`);
     if (hasEmoji(value)) error(path, `${what}-emoji`, `The ${what} cannot contain an emoji.`);
-    if (hasMarkup(value)) error(path, `${what}-markup`, `The ${what} cannot contain the formatting characters * _ or ~.`);
+    if (hasMarkup(stored)) error(path, `${what}-markup`, `The ${what} cannot contain the formatting characters * _ or ~.`);
+    if (hasHidden(value)) error(path, `${what}-hidden`, `The ${what} cannot contain a control, zero width or text direction character.`);
   };
 
   // ---- Name, title, footer
@@ -84,7 +90,10 @@ export function validate(message: RichMessage, options: ComposeOptions = {}): Is
     else {
       staticText(actionPath(entry, 'label'), label, 'label', LIMITS.buttonLabelChars);
       if (hasPlaceholder(label)) error(actionPath(entry, 'label'), 'label-variables', 'A label is static text: Sent refuses a variable in it.');
-      const key = label.toLowerCase();
+      if (RESERVED_KEYWORDS.includes(label.toUpperCase())) {
+        error(actionPath(entry, 'label'), 'label-reserved', `A tap on ${label} arrives as the word ${label.toUpperCase()}, which Sent answers itself, so the tap would not reach your app. Pick another label.`);
+      }
+      const key = label.normalize('NFC').toLowerCase();
       if (labels.has(key)) error(actionPath(entry, 'label'), 'label-duplicate', `Actions ${(labels.get(key) as number) + 1} and ${entry.index + 1} have the same label, so a tap cannot be told apart.`);
       else labels.set(key, entry.index);
     }
@@ -103,7 +112,7 @@ export function validate(message: RichMessage, options: ComposeOptions = {}): Is
       else if (action.url.trim().length > LIMITS.buttonUrlChars) error(actionPath(entry, 'url'), 'url-too-long', `The address is ${action.url.trim().length} characters. Sent allows ${LIMITS.buttonUrlChars}.`);
       if (hasPlaceholder(action.url)) error(actionPath(entry, 'url'), 'placeholder-not-allowed', 'Put the variable in the text. A button address here is static.');
     } else if (action.type === 'call') {
-      if (normalizePhone(action.phone) === null || !action.phone.trim().startsWith('+')) error(actionPath(entry, 'phone'), 'phone-invalid', 'Write the number in international format, such as +12125550142.');
+      if (!CALL_NUMBER.test(action.phone.trim()) || normalizePhone(action.phone) === null) error(actionPath(entry, 'phone'), 'phone-invalid', 'Write the number in international format, such as +12125550142.');
     }
   }
 
@@ -130,10 +139,11 @@ export function validate(message: RichMessage, options: ComposeOptions = {}): Is
 
   function bodyRules(path: string, text: string, what: string, max: number, code: string) {
     if (text.trim() === '') return;
-    // Counted with the placeholders as Sent stores them, not substituted, so `{{0:variable}}` (13 characters) stands for each variable.
+    // Counted with the placeholders as Sent stores them, not substituted, so `{{0:variable}}` (14 characters) stands for each variable.
     const names = variablesIn(text);
-    const stored = names.reduce((current, variable, index) => current.split(`{{${variable}}}`).join(`{{${index}:variable}}`), text);
+    const stored = toSentText(text, names);
     if (stored.length > max) error(path, `${code}-body-too-long`, `The ${what} is ${stored.length} characters. Sent allows ${max}.`);
+    if (hasHidden(text)) error(path, `${code}-hidden`, `The ${what} cannot contain a control, zero width or text direction character.`);
     if (names.length > 0) {
       const before = text.slice(0, text.search(/\{\{/));
       const after = text.slice(text.lastIndexOf('}}') + 2);
@@ -156,10 +166,14 @@ export function validate(message: RichMessage, options: ComposeOptions = {}): Is
   return issues;
 }
 
+// An address Sent can open: a scheme, two slashes, a host with a dot and no empty part, and no space, control or invisible character anywhere.
+// `new URL` alone also accepts `https:a.co`, `https:///a.co` and an address with a line break in it, which it quietly removes.
+const ADDRESS = /^https?:\/\/(?!\/)\S+$/i;
 function isHttpUrl(value: string): boolean {
+  const text = value.trim();
+  if (!ADDRESS.test(text) || hasHidden(text)) return false;
   try {
-    const url = new URL(value.trim());
-    return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname.includes('.');
+    return /^(?:[^.]+\.)+[^.]+$/.test(new URL(text).hostname);
   } catch {
     return false;
   }

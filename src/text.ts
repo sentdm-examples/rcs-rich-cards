@@ -34,6 +34,22 @@ export const hasEmoji = (text: string): boolean => EMOJI.test(text);
 export const hasMarkup = (text: string): boolean => /[*_~]/.test(text);
 export const hasNewline = (text: string): boolean => /[\r\n]/.test(text);
 export const hasPlaceholder = (text: string): boolean => /\{\{/.test(text);
+// Characters that hide or reorder what a person reads: controls (a tab and a line break have their own rules), a lone surrogate, a zero width space, the
+// text direction overrides and isolates, the line and paragraph separators, the word joiner and the byte order mark. The zero width joiner that
+// builds an emoji, the zero width non joiner of Persian and the left and right marks of mixed text are not among them.
+export function hasHidden(text: string): boolean {
+  for (let at = 0; at < text.length; at += 1) {
+    const code = text.charCodeAt(at);
+    if (code >= 0xd800 && code <= 0xdbff && text.charCodeAt(at + 1) >= 0xdc00 && text.charCodeAt(at + 1) <= 0xdfff) {
+      at += 1;
+      continue;
+    }
+    const control = code < 0x20 && code !== 9 && code !== 10 && code !== 13;
+    const lone = code >= 0xd800 && code <= 0xdfff;
+    if (control || lone || code === 0x7f || code === 0x200b || (code >= 0x2028 && code <= 0x202e) || code === 0x2060 || (code >= 0x2066 && code <= 0x2069) || code === 0xfeff) return true;
+  }
+  return false;
+}
 
 // Lengths are counted the way Sent counts them: every UTF-16 code unit is one character, so `text.length`.
 

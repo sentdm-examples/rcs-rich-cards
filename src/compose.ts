@@ -5,7 +5,7 @@
 
 import { LIMITS } from './limits.ts';
 import type { Action, Card, Carousel, RichMessage } from './model.ts';
-import { countryOf } from './phone.ts';
+import { countryOf, normalizePhone } from './phone.ts';
 import { toSentText, variablesIn } from './text.ts';
 
 export interface ResolvedAction {
@@ -73,10 +73,13 @@ export function resolveActions(message: RichMessage): ResolvedAction[] {
   });
 }
 
+// The number as E.164, which is what the button carries and the SMS text shows. A number that cannot be read stays as written, and the validator refuses it.
+const callNumber = (phone: string): string => normalizePhone(clean(phone)) ?? clean(phone);
+
 function actionLine(resolved: ResolvedAction): string {
   const { action, label } = resolved;
   if (action.type === 'url') return `${label}: ${clean(action.url)}`;
-  if (action.type === 'call') return `${label}: ${clean(action.phone)}`;
+  if (action.type === 'call') return `${label}: ${callNumber(action.phone)}`;
   return `${label}: reply ${resolved.keyword}`;
 }
 
@@ -172,7 +175,7 @@ function textJson(text: string, samples: Readonly<Record<string, string>>): Text
 export function buttonOf(resolved: ResolvedAction, id: number): ButtonJson {
   const { action } = resolved;
   if (action.type === 'url') return { id, type: 'URL', props: { text: resolved.label, urlType: 'static', url: clean(action.url) } };
-  if (action.type === 'call') return { id, type: 'PHONE_NUMBER', props: { text: resolved.label, countryCode: countryOf(clean(action.phone)) ?? 'US', phoneNumber: clean(action.phone) } };
+  if (action.type === 'call') return { id, type: 'PHONE_NUMBER', props: { text: resolved.label, countryCode: countryOf(callNumber(action.phone)) ?? 'US', phoneNumber: callNumber(action.phone) } };
   return { id, type: 'QUICK_REPLY', props: { text: resolved.label, quickReplyType: 'custom' } };
 }
 

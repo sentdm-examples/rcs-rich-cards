@@ -11,7 +11,7 @@ export interface ReplyMatch {
   via: 'label' | 'keyword';
 }
 
-const normalize = (value: string): string => value.trim().replace(/\s+/g, ' ').toLowerCase();
+const normalize = (value: string): string => value.trim().replace(/\s+/g, ' ').normalize('NFC').toLowerCase();
 
 // A tap can arrive with the prefix the docs show, and a typed answer can carry the reply word with a full stop or in other case.
 function candidates(text: string): string[] {

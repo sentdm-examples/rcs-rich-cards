@@ -426,3 +426,54 @@ describe('the SMS fallback cost', () => {
     assert.ok(has(validate({ ...base, variables: { x: 'M'.repeat(100) } }, quiet), 'sms-segments', 'warning'));
   });
 });
+
+describe('what the validator counts and refuses matches what is posted', () => {
+  test('a variable counts 14 characters in the header, as Sent stores it, and a variable named with an underscore is not markup', () => {
+    const at = (written: number) => validate(card({ title: `${'a'.repeat(written)} {{order_id}}`, variables: { order_id: '1' }, description: 'Hi {{order_id}}, please confirm your tasting tomorrow' }));
+    assert.equal(has(at(60 - 15), 'header-too-long'), false);
+    assert.ok(has(at(60 - 14), 'header-too-long'));
+    assert.equal(has(at(10), 'header-markup'), false);
+    assert.ok(has(validate(card({ title: 'Order *now*' })), 'header-markup'));
+  });
+
+  test('spaces inside the braces of a variable do not hide its length in the body', () => {
+    const body = (inner: string) => validate(card({ description: `Hi ${inner}, ${'word '.repeat(190)}ok`, variables: { x: 'Maya' } }), quiet);
+    assert.equal(rulesOf(body('{{x}}')).includes('rcs-body-too-long'), rulesOf(body('{{  x  }}')).includes('rcs-body-too-long'));
+    assert.equal(rulesOf(body('{{x}}')).includes('sms-body-too-long'), rulesOf(body('{{  x  }}')).includes('sms-body-too-long'));
+  });
+
+  test('a label that is a keyword Sent answers itself is refused, whatever its reply word', () => {
+    for (const label of ['Stop', 'HELP', ' start ', 'Cancel', 'Info']) assert.ok(has(validate(card({ actions: [{ type: 'reply', label, keyword: 'OTHER' }] })), 'label-reserved'), label);
+    assert.equal(has(validate(card({ actions: [{ type: 'reply', label: 'Stop by', keyword: 'OTHER' }] })), 'label-reserved'), false);
+  });
+
+  test('two labels that differ only in Unicode normalization are one label', () => {
+    const actions: Action[] = [
+      { type: 'reply', label: 'Caf\u00e9', keyword: 'ONE' },
+      { type: 'reply', label: 'Cafe\u0301', keyword: 'TWO' },
+    ];
+    assert.ok(has(validate(card({ actions })), 'label-duplicate'));
+  });
+
+  test('a call number must be a plus and digits, and the button and the SMS carry the E.164 form', () => {
+    const call = (phone: string) => validate(card({ actions: [{ type: 'call', label: 'Call us', phone }] }));
+    for (const phone of ['+1 212 555 0142; DROP', '+12125550142\u0000', '+1 212 555 0142 ext. 55', '+\uff11\uff12\uff11\uff12\uff15\uff15\uff15\uff10\uff11\uff14\uff12', '+1\u200b2125550142', '+12125550142\u202e']) assert.ok(has(call(phone), 'phone-invalid'), JSON.stringify(phone));
+    assert.equal(has(call('+1 (212) 555-0142'), 'phone-invalid'), false);
+    const composed = compose(card({ actions: [{ type: 'call', label: 'Call us', phone: '+1 (212) 555-0142' }] }));
+    assert.match(composed.smsBody, /Call us: \+12125550142/);
+  });
+
+  test('an address with a missing slash, an empty host part, a space or a hidden character is refused', () => {
+    const link = (url: string) => validate(card({ actions: [{ type: 'url', label: 'Open', url }] }));
+    for (const url of ['https:a.co', 'https:///a.co', 'https://a..co', 'https://.co', 'https://a.co/a b', 'https://a.co/\nx', 'https://a.co/\u0000', 'https://a.co/\u202ex']) assert.ok(has(link(url), 'url-invalid'), JSON.stringify(url));
+    for (const url of ['https://example.com/x', 'HTTP://EXAMPLE.COM/x', ' https://example.com/a?b=c#d ']) assert.equal(has(link(url), 'url-invalid'), false, url);
+  });
+
+  test('a control, zero width or direction override character is refused in a title, a label and the text, and the joiners of emoji and Persian are not', () => {
+    assert.ok(has(validate(card({ title: '\u200b' })), 'header-hidden'));
+    assert.ok(has(validate(card({ actions: [{ type: 'reply', label: 'Yes\u0000', keyword: 'YES' }] })), 'label-hidden'));
+    assert.ok(has(validate(card({ description: 'Hello\u202eworld friends of the roastery' }), quiet), 'rcs-hidden'));
+    assert.ok(has(validate(card({ description: 'Hello \ud800 friends of the roastery' }), quiet), 'sms-hidden'));
+    assert.equal(rulesOf(validate(card({ description: 'Hi \ud83d\udc68\u200d\ud83d\udc69 \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 friends of the roastery' }), quiet)).some((rule) => rule.endsWith('-hidden')), false);
+  });
+});
