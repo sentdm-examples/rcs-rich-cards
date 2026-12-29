@@ -6,7 +6,7 @@ import { SqliteStore } from '../server/sqlite-store';
 import type { SqlStore } from '../server/sql-store';
 import { toTemplatePayload } from '../src/compose.ts';
 import { reminderCard, shippedCard } from '../src/examples.ts';
-import { stubMessage } from '../src/ingest.ts';
+import { applyEvent, READ_PRICE, stubMessage } from '../src/ingest.ts';
 import { createMemoryStore, type MessageRecord, type ReplyRecord, type SendRecord, type Store, type TemplateRecord, UNATTRIBUTED_KEEP } from '../src/store.ts';
 
 // One suite, run against every store that implements the interface: the memory store, SQLite in memory, and Postgres when TEST_DATABASE_URL names a
@@ -181,6 +181,19 @@ for (const backend of backends) {
       assert.equal(found?.body, 'Hello');
       assert.equal((await store.listMessages(10)).length, 1);
       assert.equal(await store.getMessage('missing'), null);
+    });
+
+    test('a price read from Sent keeps its marker and its digits, and a charge replaces it inside one transaction', async () => {
+      await store.saveMessage(message('m1', 1, { status: 'DELIVERED', price: 0.126, charges: [READ_PRICE] }));
+      assert.deepEqual((await store.getMessage('m1'))?.charges, [READ_PRICE]);
+      assert.equal((await store.getMessage('m1'))?.price, 0.126);
+      const outcome = await store.atomically((ops) =>
+        applyEvent(ops, { kind: 'charged', accountId: null, messageId: 'm1', chargeId: 'charge-1', price: 0.126, at: '2026-12-29T13:28:29.000Z' }, new Date('2026-12-29T13:28:30.000Z')),
+      );
+      assert.equal(outcome, 'applied');
+      const found = await store.getMessage('m1');
+      assert.equal(found?.price, 0.126);
+      assert.deepEqual(found?.charges, ['charge-1']);
     });
 
     test('saveMessage: a stub filled in by a send changes its sendId and its place in the list', async () => {

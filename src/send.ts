@@ -12,10 +12,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { buildSendRequest, type ChannelMode, compose, type SendRequest, toTemplatePayload, valuesFor } from './compose.ts';
 import { ApiError, SentApiError } from './errors.ts';
-import { observe, stubMessage } from './ingest.ts';
+import { observe, READ_PRICE, stubMessage } from './ingest.ts';
 import { LIMITS } from './limits.ts';
 import type { Issue, RichMessage } from './model.ts';
 import { normalizePhone } from './phone.ts';
+import type { SentEvent } from './events.ts';
 import type { MessageView, Sent, TemplateView } from './sent.ts';
 import { isSendable, isSendingStopped, type MessageRecord, type SendRecord, type Store, type TemplateRecord } from './store.ts';
 import { hasErrors, validate } from './validate.ts';
@@ -272,10 +273,27 @@ export function createSender(deps: SenderDeps): Sender {
       return store.atomically(async (ops) => {
         const current = (await ops.getMessage(messageId)) ?? message;
         const next = observe(current, { status: read.status, channel: read.channel, body: read.body, reasonCode: read.reasonCode, reason: read.reason, at: isoAt(now()) });
-        const priced = read.price === null || current.charges.length > 0 ? next : { ...next, price: Math.round((read.price + (read.activeContactPrice ?? 0)) * 1e6) / 1e6 };
+        // The total Sent holds for the message: the charge and the active contact price. It is set and never added, so reading again changes nothing, and it
+        // is kept only while no charge event has set the price (see READ_PRICE). A total of zero is not a price: Sent may bill a moment after the delivery.
+        const total = read.price === null ? 0 : Math.round((read.price + (read.activeContactPrice ?? 0)) * 1e6) / 1e6;
+        const open = current.charges.every((id) => id === READ_PRICE);
+        const priced = total > 0 && open ? { ...next, price: total, charges: [READ_PRICE] } : next;
         await ops.saveMessage(priced);
         return priced;
       });
     },
+  };
+}
+
+// The statuses after which Sent holds a price: it charges at the delivery, or at a failure that the carrier reported.
+const PRICED_STATUSES = ['SENT', 'DELIVERED', 'READ', 'FAILED'];
+
+// For `createWebhook({ afterApplied })`. A webhook that does not subscribe to `message.charged` (it is opt in) never carries a price, so after a status event of an
+// accepted message that has none, the price is read from GET /v3/messages/{id}. A stub with no send yet is left to the read that follows the send.
+export function readMissingPrice(store: Store, sender: Pick<Sender, 'reconcile'>): (event: SentEvent) => Promise<void> {
+  return async (event) => {
+    if (event.kind !== 'status' || !PRICED_STATUSES.includes(event.status)) return;
+    const message = await store.getMessage(event.messageId);
+    if (message && message.sendId !== '' && message.price === null) await sender.reconcile(event.messageId);
   };
 }

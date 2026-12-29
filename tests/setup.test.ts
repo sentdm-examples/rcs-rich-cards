@@ -16,6 +16,7 @@ const KEY = 'key-for-the-setup-test';
 
 function fakeClient(options: { existing?: string[]; fail?: unknown } = {}) {
   const calls = { list: 0, create: 0 };
+  const created: Parameters<WebhookClient['webhooks']['create']>[0][] = [];
   const client: WebhookClient = {
     webhooks: {
       async *list() {
@@ -24,12 +25,13 @@ function fakeClient(options: { existing?: string[]; fail?: unknown } = {}) {
       },
       async create(params) {
         calls.create += 1;
+        created.push(params);
         if (options.fail) throw options.fail;
         return { data: { id: 'wh-new', endpoint_url: params.endpoint_url, signing_secret: SECRET } };
       },
     },
   };
-  return { client, calls };
+  return { client, calls, created };
 }
 
 function harness(extra: { existing?: string[]; fail?: unknown } = {}) {
@@ -37,10 +39,10 @@ function harness(extra: { existing?: string[]; fail?: unknown } = {}) {
   const envFile = join(dir, '.env');
   const out: string[] = [];
   const err: string[] = [];
-  const { client, calls } = fakeClient(extra);
+  const { client, calls, created } = fakeClient(extra);
   const go = (argv: string[], onLog?: (line: string) => void, file = envFile) =>
     run(argv, { SENT_DM_API_KEY: KEY }, { createClient: () => client, envFile: file, log: (line) => (onLog?.(line), void out.push(line)), error: (line) => void err.push(line) });
-  return { dir, envFile, out, err, calls, go };
+  return { dir, envFile, out, err, calls, created, go };
 }
 
 describe('setup:webhook', () => {
@@ -88,6 +90,18 @@ describe('setup:webhook', () => {
     assert.equal(h.calls.create, 0);
     assert.match(h.err.join('\n'), /already exists/);
     assert.equal(existsSync(h.envFile), false);
+  });
+
+  test('the webhook names message.charged, which is opt in, with every other message event, because a filter delivers only what it names', async () => {
+    const h = harness();
+    assert.equal(await h.go(['webhook', URL_OF_APP]), 0);
+    const body = h.created[0];
+    assert.deepEqual(body?.event_types, ['message', 'contact', 'templates']);
+    const filters = (body?.event_filters ?? {}) as Record<string, string[]>;
+    const filter = filters.message ?? [];
+    for (const name of ['queued', 'routed', 'sent', 'delivered', 'read', 'failed', 'received', 'charged']) assert.ok(filter.includes(name), name);
+    assert.ok(filter.every((name) => !name.startsWith('message.')), 'bare suffixes, as the docs ask');
+    assert.equal(Object.keys(filters).join(), 'message');
   });
 
   test('a creation that may have reached Sent says to look for the webhook', async () => {

@@ -9,12 +9,14 @@ const post = async (path: string, body: unknown = {}) => {
 };
 
 export const setAgent = (rcs: 'capable' | 'unavailable') => post('mode', { rcs });
+// Whether the mock posts message.charged, as Sent does only for a webhook that names `charged`.
+export const setChargeEvents = (events: boolean) => post('charges', { events });
 export const failNextRcs = () => post('reroute', { times: 1 });
 export const reply = (from: string, text: string, channel: 'rcs' | 'sms' = 'rcs', extra: Record<string, unknown> = {}) => post('inbound', { from, text, channel, ...extra });
 export const setNumber = (phone: string, rcs: boolean) => post('numbers', { phone, rcs });
 export const clearFaults = () => post('faults', { clear: true });
 export const fault = (body: Record<string, unknown>) => post('faults', body);
-export const mockState = async () => (await (await fetch(`${MOCK_URL}/__mock/state`)).json()) as { rcs: string; messages: { id: string; phone: string; channel: string; status: string; body: string | null }[]; deliveries: { status: number; event: string }[] };
+export const mockState = async () => (await (await fetch(`${MOCK_URL}/__mock/state`)).json()) as { rcs: string; messages: { id: string; phone: string; channel: string; status: string; body: string | null; price: number | null }[]; deliveries: { status: number; event: string }[] };
 export const mockRequests = async () => (await (await fetch(`${MOCK_URL}/__mock/requests`)).json()) as { method: string; path: string; headers: Record<string, string>; body: unknown; status: number }[];
 // The id the mock gave a template, found by its name, for the control route that posts a review decision.
 export const templateIdOf = async (name: string) => (await (await fetch(`${MOCK_URL}/__mock/state`)).json()).templates.find((template: { name: string }) => template.name === name)?.id as string;

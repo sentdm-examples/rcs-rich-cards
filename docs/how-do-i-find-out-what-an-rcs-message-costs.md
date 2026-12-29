@@ -17,7 +17,7 @@ This is the webhook body that asks for message statuses, replies and charges. `n
 ```json
 {
   "event_types": ["message", "contact", "templates"],
-  "event_filters": { "message": ["queued", "routed", "sent", "delivered", "read", "failed", "received", "charged"] }
+  "event_filters": { "message": ["queued", "routed", "sent", "delivered", "read", "failed", "scheduled", "cancelled", "filtered", "blocked", "received", "charged"] }
 }
 ```
 
@@ -69,11 +69,13 @@ receiver.close();
 
 ## How this repo stores the price
 
-`MessageRecord.price` is the sum of the `price` of the charges Sent reported, in USD, and `charges` lists their `charge_id` values. `applyEvent` adds a charge only when its id is new, so a redelivered event adds nothing, and a reroute adds a second charge to the same message. `sender.reconcile(messageId)` reads `GET /v3/messages/{id}` for a message whose events were missed. It stores `price` plus `active_contact_price` only when no charge arrived, so the two sources are never added together.
+`MessageRecord.price` is the sum of the `price` of the charges Sent reported, in USD, and `charges` lists their `charge_id` values. `applyEvent` adds a charge only when its id is new, so a redelivered event adds nothing, and a reroute adds a second charge to the same message.
+
+A webhook that does not name `charged` never carries a price, so the console also reads it. After a `sent`, `delivered`, `read` or `failed` event of an accepted message that has no price, the webhook handler calls `sender.reconcile(messageId)` (`readMissingPrice` in [`src/send.ts`](../src/send.ts)), which reads `GET /v3/messages/{id}` and stores `price` plus `active_contact_price`. The page asks again 4, 15 and 45 seconds after it first shows a delivered message with no price, because Sent can bill a moment after the delivery, and the **Check with Sent** button does the same on demand. A total of zero is not stored as a price. The stored total is marked in `charges` (`READ_PRICE` in [`src/ingest.ts`](../src/ingest.ts)): reading again sets it and never adds to it, and the first `message.charged` that arrives afterwards replaces it, so the two sources are never added together. A card of two SMS segments shows the price of both segments, because Sent's record already covers them.
 
 ## What to check
 
-- An account with no charge event subscription has `price` null on every message. Subscribe with `charged` or reconcile.
+- An account whose webhook does not name `charged` (one made in the dashboard, or by an older version of `npm run setup:webhook`) still shows a price, from the read above, but only after Sent has billed the message. Name `charged` to have it with the delivery.
 - `validate` warns with `sms-segments` when the fallback text is longer than one segment, which is how you see the segment count before sending. The count follows [SMS encoding and length](https://docs.sent.dm/start/concepts/sms-encoding-and-length).
 - Charge handling is `applyCharge` in [`src/ingest.ts`](../src/ingest.ts), the event shape in [`src/events.ts`](../src/events.ts) and the stored fields in [`src/store.ts`](../src/store.ts).
 

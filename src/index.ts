@@ -27,7 +27,7 @@ export { parseDefinition } from './parse.ts';
 export { countryOf, normalizePhone } from './phone.ts';
 export { type Chip, type RcsRendering, renderRcs, renderSms, type SmsRendering } from './render.ts';
 export { isOptInText, isOptOutText, matchReply, type ReplyMatch } from './replies.ts';
-export { createSender, type SendInput, type Sender, type SenderDeps, ValidationFailed } from './send.ts';
+export { createSender, readMissingPrice, type SendInput, type Sender, type SenderDeps, ValidationFailed } from './send.ts';
 export { createSent, type MessageView, type Sent, type SendResponse, type SentOptions, type TemplateView } from './sent.ts';
 export { REPLAY_WINDOW_SECONDS, type SignatureHeaders, signPayload, verifySignature, webhookHeaders } from './signature.ts';
 export {

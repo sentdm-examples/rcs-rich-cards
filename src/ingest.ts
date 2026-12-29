@@ -68,10 +68,17 @@ async function applyStatus(ops: StoreOps, event: StatusEvent): Promise<Outcome> 
 }
 
 // A charge that beats the first status or the answer to the send is kept on a stub, as a status is, and the send fills the stub in.
+//
+// A price that was read from GET /v3/messages/{id} (see `reconcile`) is the total of every charge so far and carries the marker READ_PRICE in `charges`. The
+// first charge event that arrives after such a read replaces that total instead of being added to it, because the total already holds the charge. The next
+// events add up as usual, so a message ends at the sum of its charges whichever of the two came first.
+export const READ_PRICE = 'price-read-from-sent';
+
 async function applyCharge(ops: StoreOps, event: ChargedEvent): Promise<Outcome> {
   const current = (await ops.getMessage(event.messageId)) ?? stubMessage(event.messageId, '', event.at);
   if (current.charges.includes(event.chargeId)) return 'ignored';
-  await ops.saveMessage({ ...current, charges: [...current.charges, event.chargeId], price: Math.round(((current.price ?? 0) + event.price) * 1e6) / 1e6, updatedAt: later(event.at, current.updatedAt) });
+  const base = current.charges.includes(READ_PRICE) ? 0 : (current.price ?? 0);
+  await ops.saveMessage({ ...current, charges: [...current.charges.filter((id) => id !== READ_PRICE), event.chargeId], price: Math.round((base + event.price) * 1e6) / 1e6, updatedAt: later(event.at, current.updatedAt) });
   return 'applied';
 }
 

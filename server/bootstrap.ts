@@ -1,6 +1,6 @@
 import SentDm from '@sentdm/sentdm';
 import { errorMessage } from '../src/errors.ts';
-import { createSender, type Sender } from '../src/send.ts';
+import { createSender, readMissingPrice, type Sender } from '../src/send.ts';
 import { createSent, type Sent } from '../src/sent.ts';
 import type { Store } from '../src/store.ts';
 import { createAccountId, createWebhook } from '../src/webhook.ts';
@@ -68,6 +68,6 @@ export async function createRuntime(env: NodeJS.ProcessEnv = process.env): Promi
     sender,
     sessions,
     api: createApi({ config, store, sent, sender, sessions, passphrase, now }),
-    webhook: createWebhook({ store, accountId: createAccountId(() => sent.me(), config.profileId), secrets: () => config.webhookSecrets, now }),
+    webhook: createWebhook({ store, accountId: createAccountId(() => sent.me(), config.profileId), secrets: () => config.webhookSecrets, now, afterApplied: readMissingPrice(store, sender) }),
   };
 }

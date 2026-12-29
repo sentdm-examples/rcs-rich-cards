@@ -10,9 +10,25 @@
 
 import { HttpError, json, readBytes } from './http.ts';
 import { parseEvent } from './events.ts';
+import { setTimeout as delay } from 'node:timers/promises';
 import { applyEvent } from './ingest.ts';
 import { eventKey, verifySignature, webhookHeaders } from './signature.ts';
 import type { Store } from './store.ts';
+import type { SentEvent } from './events.ts';
+
+const AFTER_APPLIED_MS = 5000;
+
+// Waits for the work, but not longer than `ms`, and swallows what it throws.
+async function bounded(work: Promise<unknown>, ms: number): Promise<void> {
+  const stop = new AbortController();
+  try {
+    await Promise.race([work, delay(ms, undefined, { signal: stop.signal }).catch(() => undefined)]);
+  } catch {
+    // The event is stored. A failure here is the business of the next read.
+  } finally {
+    stop.abort();
+  }
+}
 
 export interface WebhookDeps {
   store: Store;
@@ -21,6 +37,8 @@ export interface WebhookDeps {
   // Every secret that may sign a delivery. More than one while a secret is rotated.
   secrets: () => readonly string[];
   now?: () => number;
+  // Called after an event was stored, with that event, unless it was a duplicate.
+  afterApplied?: (event: SentEvent) => Promise<unknown>;
 }
 
 export function createWebhook(deps: WebhookDeps): (request: Request) => Promise<Response> {
@@ -68,6 +86,10 @@ export function createWebhook(deps: WebhookDeps): (request: Request) => Promise<
       if (!(await ops.claimEvent(eventKey(headers, raw), at.toISOString()))) return 'duplicate' as const;
       return applyEvent(ops, event, at);
     });
+    // After the event is stored: what the app wants to do about it, such as reading a price that no charge event carried. It runs for every event that is not a
+    // duplicate, also for one that changed nothing because a read had already moved the message there. It never changes the answer, and it is cut off after a
+    // few seconds, so that a slow Sent does not make Sent retry an event that is already stored.
+    if (outcome !== 'duplicate' && deps.afterApplied) await bounded(deps.afterApplied(event), AFTER_APPLIED_MS);
     return json(outcome === 'duplicate' ? { ok: true, duplicate: true } : { ok: true, [outcome]: true });
   };
 }

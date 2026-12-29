@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test';
 import { within } from '../support/env';
-import { failNextRcs, setAgent } from '../support/mock';
+import { failNextRcs, mockState, setAgent, setChargeEvents } from '../support/mock';
 import { entryFor, fillRecipient, openConsole, readyTemplate } from '../support/ui';
 
 // These tests switch the RCS agent of the mock or make its next RCS attempt fail. Every other test would see that, so this project runs after them.
@@ -8,6 +8,20 @@ test.describe.configure({ mode: 'serial' });
 
 test.afterEach(async () => {
   await setAgent('capable');
+  await setChargeEvents(true);
+});
+
+test('with no charge event the price comes from Sent\'s record of the message', async ({ page, phone }) => {
+  await setChargeEvents(false);
+  await setAgent('unavailable');
+  await readyTemplate(page, 'Tasting reminder card', `No charge event ${phone}`);
+  await fillRecipient(page, phone);
+  await page.getByTestId('send').click();
+  const entry = entryFor(page, phone);
+  await expect(entry.getByTestId('status')).toHaveText('DELIVERED', within(15_000));
+  const price = (await mockState()).messages.find((message) => message.phone === phone && message.status === 'DELIVERED')?.price ?? 0;
+  expect(price).toBeGreaterThan(0);
+  await expect(entry.getByTestId('price')).toHaveText(`$${price}`, within(20_000));
 });
 
 test('with no RCS agent the channels panel says so, and an automatic send goes out as SMS', async ({ page, phone }) => {

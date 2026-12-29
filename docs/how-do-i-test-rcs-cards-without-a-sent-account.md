@@ -38,6 +38,7 @@ They are not part of Sent. Each one is a `POST` with a JSON body.
 | `/__mock/status` | `{"messageId":"...","status":"FAILED","channel":"rcs","reasonCode":"DELIVERY_007"}` | Sets a status and posts its event. |
 | `/__mock/faults` | `{"api":"messages","status":503,"times":1}` | Fails or delays the next requests. `webhookStatus` fails webhook deliveries. |
 | `/__mock/template` | `{"templateId":"...","channel":"rcs","status":"REJECTED"}` | Posts a template event for one channel. |
+| `/__mock/charges` | `{"events":false}` | Stops posting `message.charged`, as Sent does for a webhook that does not name `charged`. The price stays on `GET /v3/messages/{id}`. `MOCK_CHARGE_EVENTS=false` starts the mock that way. |
 
 ```bash
 curl -X POST http://127.0.0.1:4010/__mock/mode -d '{"rcs":"unavailable"}'

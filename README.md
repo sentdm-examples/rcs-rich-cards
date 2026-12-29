@@ -278,7 +278,7 @@ Short answers to the questions people ask first. [docs/faq.md](docs/faq.md) has 
 
 **How do I send once when my code retries?** Give each logical send a `requestId`. The library stores one `Idempotency-Key` and the serialized request before the first attempt and reuses both, so a double click or a retry is one message.
 
-**How is an RCS message billed?** Sent bills per message, and an SMS per segment. The console shows the segments of the fallback text before you send, and the price Sent reports in the `message.charged` webhook after. `SENT_SANDBOX=true` checks a send without delivering it. Current rates are on the Sent pricing page.
+**How is an RCS message billed?** Sent bills per message, and an SMS per segment. The console shows the segments of the fallback text before you send, and the price Sent reports after, from the `message.charged` webhook that `npm run setup:webhook` subscribes to or, when the webhook carries none, from Sent's record of the message. `SENT_SANDBOX=true` checks a send without delivering it. Current rates are on the Sent pricing page.
 
 **How do I secure the webhook?** Verify the signature over the raw bytes with the secret, reject a timestamp more than five minutes old, and claim the event id once. [docs/security.md](docs/security.md) has the details.
 

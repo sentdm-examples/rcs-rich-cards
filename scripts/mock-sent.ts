@@ -28,6 +28,7 @@ import { signPayload } from '../src/signature.ts';
 //   POST /__mock/status               {messageId, status, channel, reasonCode, reason} sets a status and posts its event
 //   POST /__mock/faults               {api: 'messages', status, times, delayMs, retryAfterSeconds} fails or delays the next requests, {webhookStatus, times}
 //   POST /__mock/template             {templateId, channel, status} posts a template event for one leg
+//   POST /__mock/charges              {events: boolean} whether message.charged is posted. Sent posts it only to a webhook that names `charged`; the price is on GET /v3/messages/{id} either way
 //   POST /__mock/clear                forget messages, templates and contacts
 //   GET  /__mock/state, /__mock/requests, /__mock/health
 //
@@ -67,6 +68,8 @@ export interface MockOptions {
   // How long the review of a template takes on SMS. RCS and MMS are decided twice as late. A real review takes a minute or more, so a longer delay shows the
   // time in which a template exists and may not be sent.
   reviewDelayMs: number;
+  // Whether message.charged is posted. Sent posts it only to a webhook that subscribes to it (it is opt in), and a message carries its price on GET either way.
+  chargeEvents: boolean;
   now: () => number;
 }
 
@@ -294,6 +297,7 @@ export function createMock(options: Partial<MockOptions> & { webhookSecret: stri
   const accountId = options.accountId ?? MOCK_ACCOUNT_ID;
   const spacing = options.deliveryDelayMs ?? 150;
   const review = options.reviewDelayMs ?? spacing * 2;
+  let chargeEvents = options.chargeEvents ?? true;
   const clock = options.now ?? Date.now;
 
   const state: MockState = { rcs: options.rcs ?? 'capable', messages: [], contacts: [], templates: [], deliveries: [], requests: [] };
@@ -403,6 +407,7 @@ export function createMock(options: Partial<MockOptions> & { webhookSecret: stri
     const segments = channel === 'sms' ? smsSegments(message.body ?? '') : 1;
     const price = Math.round((SAMPLE_PRICE[channel] ?? 0) * segments * 1e6) / 1e6;
     message.price = (message.price ?? 0) + price;
+    if (!chargeEvents) return;
     emit(
       'message',
       'message.charged',
@@ -783,6 +788,11 @@ export function createMock(options: Partial<MockOptions> & { webhookSecret: stri
       state.rcs = body.rcs;
       return control({ rcs: state.rcs });
     }
+    if (route === 'POST /__mock/charges') {
+      if (typeof body.events !== 'boolean') return control({ error: 'events must be a boolean' }, 400);
+      chargeEvents = body.events;
+      return control({ events: chargeEvents });
+    }
     if (route === 'POST /__mock/numbers') {
       const phone = str(body.phone);
       if (!phone || !E164.test(phone) || typeof body.rcs !== 'boolean') return control({ error: 'phone must be E.164 and rcs a boolean' }, 400);
@@ -923,7 +933,7 @@ export async function main(env: Record<string, string | undefined> = process.env
     console.log('MOCK_REVIEW_DELAY_MS must be a whole number of milliseconds.');
     return null;
   }
-  const mock = await startMock({ port, webhookUrl, webhookSecret, rcs, ...(review !== undefined && { reviewDelayMs: review }) });
+  const mock = await startMock({ port, webhookUrl, webhookSecret, rcs, ...(review !== undefined && { reviewDelayMs: review }), chargeEvents: env.MOCK_CHARGE_EVENTS !== 'false' });
   console.log(`Mock Sent listening on ${mock.url} with RCS ${rcs}. No message reaches a phone.`);
   console.log(`Point the app at it with:\n  SENT_BASE_URL=${mock.url}\n  SENT_DM_API_KEY=${MOCK_API_KEY}`);
   console.log(`Webhooks go to ${webhookUrl}. Switch the RCS agent with: curl -X POST ${mock.url}/__mock/mode -d '{"rcs":"unavailable"}'`);
