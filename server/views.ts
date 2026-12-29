@@ -29,6 +29,11 @@ export function recipientView(phone: string, recipient: Recipient, capability: C
   };
 }
 
+// A send is written as `prepared` before the first call to Sent. One that is still `prepared` after this long was cut off by a crash or a restart, so it is
+// offered for a retry, which reuses its key and its bytes. A shorter wait would show the button on a send that is on its way.
+const INTERRUPTED_MS = 30_000;
+const interrupted = (send: SendRecord): boolean => send.state === 'prepared' && Date.now() - Date.parse(send.updatedAt) > INTERRUPTED_MS;
+
 export function templateRow(template: TemplateRecord): TemplateRow {
   return {
     id: template.id,
@@ -76,7 +81,7 @@ function itemOf(send: SendRecord, message: MessageRecord | null, templateName: s
     help: reasonHelp(message?.reasonCode ?? send.errorCode),
     price: message?.price ?? null,
     sendState: send.state,
-    retryable: !accepted && send.retryable,
+    retryable: !accepted && (send.retryable || interrupted(send)),
     error: send.error,
     simulated: send.simulated,
     createdAt: message?.createdAt ?? send.createdAt,

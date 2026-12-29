@@ -62,7 +62,12 @@ function matchPath(pattern: string, path: string): Record<string, string> | null
 }
 
 const MODES: readonly ChannelMode[] = ['auto', 'rcs', 'sms'];
-const modeOf = (value: unknown): ChannelMode => (MODES.includes(value as ChannelMode) ? (value as ChannelMode) : 'auto');
+// A missing mode is automatic. A mode that is present and not one of the three is refused: guessing would turn an intended RCS only send into one that falls back to SMS.
+function modeOf(value: unknown): ChannelMode {
+  if (value === undefined || value === null || value === '') return 'auto';
+  if (!MODES.includes(value as ChannelMode)) throw new ApiError(400, `mode must be one of ${MODES.join(', ')}.`, { code: 'invalid_mode' });
+  return value as ChannelMode;
+}
 
 function valuesOf(input: unknown): Record<string, string> {
   if (input === undefined || input === null) return {};

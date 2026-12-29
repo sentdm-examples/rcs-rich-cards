@@ -358,17 +358,31 @@ describe('with an RCS agent', () => {
     assert.ok(state.templates[0]?.channels.includes('rcs') && state.templates[0]?.channels.includes('sms'));
   });
 
-  test('an invalid mode defaults to auto', async () => {
+  test('an invalid mode is a 400 that names the allowed values, and a missing mode is auto', async () => {
     const [template] = await s.store.listTemplates();
     assert.ok(template);
-    const found = await call(s, '/api/sends', { body: { requestId: 'api-req-mode-0001', templateId: template.id, to: RCS_PHONE, mode: 'both' } });
-    assert.equal(found.status, 200);
-    assert.equal((await s.store.getSend(found.body.sendId as string))?.mode, 'auto');
+    for (const [index, mode] of ['RCS', ['rcs', 'sms'], { channel: 'rcs' }].entries()) {
+      const found = await call(s, '/api/sends', { body: { requestId: `api-req-mode-bad-${index}`, templateId: template.id, to: RCS_PHONE, mode } });
+      assert.equal(found.status, 400, JSON.stringify(mode));
+      assert.equal(found.body.code, 'invalid_mode');
+      assert.match(found.body.error as string, /auto, rcs, sms/);
+    }
+    const lookup = await call(s, `/api/recipient?phone=${encodeURIComponent(RCS_PHONE)}&mode=banana`);
+    assert.equal(lookup.status, 400);
+    assert.equal(lookup.body.code, 'invalid_mode');
     const missing = await call(s, '/api/sends', { body: { requestId: 'api-req-mode-0002', templateId: template.id, to: RCS_PHONE } });
     assert.equal((await s.store.getSend(missing.body.sendId as string))?.mode, 'auto');
-    const channels = await call(s, '/api/sends', { body: { requestId: 'api-req-mode-0003', templateId: template.id, to: RCS_PHONE, mode: ['rcs', 'sms'] } });
-    assert.equal((await s.store.getSend(channels.body.sendId as string))?.mode, 'auto');
-    assert.doesNotMatch((await s.store.getSend(channels.body.sendId as string))?.requestJson ?? '', /"rcs","sms"/);
+  });
+
+  test('a send left prepared by a crash is offered for a retry once it is 30 seconds old, and not before', async () => {
+    const [template] = await s.store.listTemplates();
+    assert.ok(template);
+    const prepared = (id: string, updatedAt: string) => ({ id, requestId: `req-${id}-0001`, templateId: template.id, to: '+12125550199', mode: 'auto' as const, values: {}, idempotencyKey: `key-${id}`, requestJson: '{}', state: 'prepared' as const, attempts: 0, retryable: false, errorCode: null, error: null, simulated: false, createdAt: '2020-01-01T00:00:00.000Z', updatedAt });
+    await s.store.saveSend(prepared('crash-old', new Date(Date.now() - 60_000).toISOString()));
+    await s.store.saveSend(prepared('crash-new', new Date().toISOString()));
+    const state = (await call(s, '/api/state')).body as unknown as { timeline: { sendId: string; retryable: boolean }[] };
+    assert.equal(state.timeline.find((item) => item.sendId === 'crash-old')?.retryable, true);
+    assert.equal(state.timeline.find((item) => item.sendId === 'crash-new')?.retryable, false);
   });
 
   test('POST /api/sends refuses what the sender refuses, with its code', async () => {

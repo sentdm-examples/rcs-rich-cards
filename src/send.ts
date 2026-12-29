@@ -92,6 +92,10 @@ export function createSender(deps: SenderDeps): Sender {
       if (error instanceof SentApiError) throw new ApiError(error.status === 400 || error.status === 422 ? 400 : 502, `Sent refused the template: ${error.message}`, { code: error.code ?? 'sent_error', fix: error.fix() ?? undefined } as { code: string; fix?: string });
       throw error;
     }
+    // The same definition makes the same key, and Sent answers with the template it already made. The record that holds it is the one that its events
+    // update, so a second record for the same template would stay in review for good.
+    const known = view.id ? await store.getTemplateBySentId(view.id) : null;
+    if (known && known.simulated === sandbox && JSON.stringify(known.payload) === JSON.stringify(payload)) return known;
     const stamp = isoAt(now());
     const record: TemplateRecord = { id: newId(), definition, payload, sentId: view.id || null, status: view.status, channels: view.channels, simulated: sandbox, createdAt: stamp, updatedAt: stamp };
     await store.saveTemplate(record);

@@ -672,6 +672,16 @@ describe('publish', () => {
     assert.match(fake.created[0]?.idempotencyKey ?? '', /^tpl-[0-9a-f]{48}$/);
   });
 
+  test('the same definition twice is one record, and a definition that only shares the id Sent gave is another', async () => {
+    const { sender, store } = await publishRig();
+    const first = await sender.publish(reminderCard);
+    const second = await sender.publish(structuredClone(reminderCard));
+    assert.equal(second.id, first.id);
+    assert.equal((await store.listTemplates()).length, 1);
+    await sender.publish(shippedCard);
+    assert.equal((await store.listTemplates()).length, 2);
+  });
+
   test('another definition makes another key, and so does the sandbox', async () => {
     const live = await publishRig();
     await live.sender.publish(reminderCard);
