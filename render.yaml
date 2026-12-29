@@ -30,7 +30,8 @@ services:
       - key: SENT_DM_API_KEY
         sync: false
       # The signing secret exists only after the webhook is registered for the address Render gives the service, and Sent shows
-      # it once. Enter a placeholder now, then replace it as docs/going-live.md says.
+      # it once. Enter any text now, such as pending. The app ignores a value that is not a signing secret from Sent and answers 503
+      # to webhooks until you replace it as docs/going-live.md says.
       - key: SENT_DM_WEBHOOK_SECRET
         sync: false
       - key: CONSOLE_PASSWORD

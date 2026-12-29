@@ -5,6 +5,8 @@ export interface Config {
   sentApiKey: string;
   // Every signing secret that may sign a webhook. More than one while a secret is being rotated.
   webhookSecrets: string[];
+  // How many values of SENT_DM_WEBHOOK_SECRET were left out because they are not signing secrets, such as a placeholder.
+  ignoredWebhookSecrets: number;
   sandbox: boolean;
   // Another API address, such as the offline mock. Empty means the real API.
   sentBaseUrl: string;
@@ -20,7 +22,8 @@ export interface Config {
   databasePath: string;
   databaseUrl: string;
   databasePoolMax: number;
-  trustProxy: boolean | number | string;
+  // The number of reverse proxies in front of the app, or false for none.
+  trustProxy: false | number;
   publicBaseUrl: string;
 }
 
@@ -34,11 +37,15 @@ export const VERCEL_DATABASE_MESSAGE =
   'Cannot start: Vercel does not keep files between requests, so set DATABASE_URL to a Postgres database, for example one from the Vercel Storage tab.';
 
 const MAX_NAME = 60;
+const MAX_PASSPHRASE = 200;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// What Sent shows as a signing secret: `whsec_` and base64 text of at least 16 bytes. A shorter or other value would be a key that is empty or guessed.
+const SIGNING_SECRET = /^(?:whsec_)?[A-Za-z0-9+/]{22,}={0,2}$/;
 
 // Problems that do not stop the app but are worth showing at startup.
-export function configWarnings(config: Pick<Config, 'webhookSecrets' | 'consolePassword' | 'publicBaseUrl'>): string[] {
+export function configWarnings(config: Pick<Config, 'webhookSecrets' | 'ignoredWebhookSecrets' | 'consolePassword' | 'publicBaseUrl'>): string[] {
   const warnings: string[] = [];
+  if (config.ignoredWebhookSecrets > 0) warnings.push('SENT_DM_WEBHOOK_SECRET holds a value that is not a signing secret from Sent (whsec_ and at least 22 letters, digits, + or /), so it is ignored.');
   if (config.webhookSecrets.length === 0) warnings.push('SENT_DM_WEBHOOK_SECRET is not set, so webhooks are rejected with 503 until it is. Statuses and replies arrive through webhooks.');
   if (!config.publicBaseUrl) warnings.push('PUBLIC_BASE_URL is not set, so the page cannot show the webhook address that Sent should post to.');
   if (config.consolePassword.length < 12) warnings.push('CONSOLE_PASSWORD is shorter than 12 characters. A longer passphrase is safer.');
@@ -92,6 +99,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const sentApiKey = required('SENT_DM_API_KEY', 'Create an organization key at https://app.sent.dm/dashboard/api-keys');
   const consolePassword = required('CONSOLE_PASSWORD', 'It is the passphrase for the console, at least 10 characters');
   if (consolePassword && consolePassword.length < 10) problems.push('CONSOLE_PASSWORD must be at least 10 characters');
+  if (consolePassword.length > MAX_PASSPHRASE) problems.push(`CONSOLE_PASSWORD must be ${MAX_PASSPHRASE} characters or fewer, because the sign in form sends no more than that`);
   if (consolePassword.toLowerCase().startsWith(PLACEHOLDER_PREFIX)) problems.push('CONSOLE_PASSWORD is still the example value from .env.example. Choose your own passphrase');
 
   const sessionSecret = required('SESSION_SECRET', 'Generate one with: openssl rand -base64 48');
@@ -106,7 +114,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   const sentBaseUrl = value('SENT_BASE_URL') ?? '';
   if (sentBaseUrl && !/^https?:\/\//.test(sentBaseUrl)) problems.push('SENT_BASE_URL must start with http:// or https://');
-  const demoControls = value('DEMO_CONTROLS') === 'true';
+  const flag = (name: string): boolean => {
+    const raw = value(name);
+    if (raw === undefined) return false;
+    if (['true', '1', 'yes', 'on'].includes(raw.toLowerCase())) return true;
+    if (!['false', '0', 'no', 'off'].includes(raw.toLowerCase())) problems.push(`${name} must be true or false, got "${raw}"`);
+    return false;
+  };
+  const demoControls = flag('DEMO_CONTROLS');
+  const sandbox = flag('SENT_SANDBOX');
   if (demoControls && !sentBaseUrl) problems.push('DEMO_CONTROLS=true drives the offline mock, so SENT_BASE_URL has to name it');
   const sendsPerMinute = integer('SENDS_PER_MINUTE', 20, 1, 1000);
 
@@ -123,13 +139,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const publicBaseUrl = parsePublicBaseUrl(value('PUBLIC_BASE_URL') ?? hostAddress, problems);
   const databasePoolMax = integer('DATABASE_POOL_MAX', env.VERCEL ? 3 : 5, 1, 50);
 
+  // Behind Vercel the address is the one Vercel wrote into X-Forwarded-For. Without a count every visitor would share one rate limit, and eleven wrong
+  // passphrases from anyone would lock the owner out.
   const proxy = value('TRUST_PROXY') ?? '';
-  const trustProxy: boolean | number | string = proxy === '' || proxy === 'false' ? false : proxy === 'true' ? true : /^\d+$/.test(proxy) ? Number(proxy) : proxy;
+  let trustProxy: false | number = proxy === '' && env.VERCEL ? 1 : false;
+  if (proxy !== '' && proxy.toLowerCase() !== 'false') {
+    if (/^\d+$/.test(proxy)) trustProxy = Number(proxy) > 0 ? Number(proxy) : false;
+    else problems.push(`TRUST_PROXY must be the number of reverse proxies in front of the app (1 or more), or empty for none, got "${proxy}"`);
+  }
 
-  const webhookSecrets = (value('SENT_DM_WEBHOOK_SECRET') ?? '')
+  const listed = (value('SENT_DM_WEBHOOK_SECRET') ?? '')
     .split(',')
     .map((secret) => secret.trim())
     .filter((secret) => secret !== '');
+  const webhookSecrets = listed.filter((secret) => SIGNING_SECRET.test(secret));
 
   if (problems.length > 0) throw new ConfigError(problems);
 
@@ -137,7 +160,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port,
     sentApiKey,
     webhookSecrets,
-    sandbox: value('SENT_SANDBOX') === 'true',
+    ignoredWebhookSecrets: listed.length - webhookSecrets.length,
+    sandbox,
     sentBaseUrl,
     demoControls,
     sendsPerMinute,

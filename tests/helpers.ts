@@ -29,6 +29,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     port: 3000,
     sentApiKey: MOCK_KEY,
     webhookSecrets: [WEBHOOK_SECRET],
+    ignoredWebhookSecrets: 0,
     sandbox: false,
     sentBaseUrl: '',
     demoControls: false,

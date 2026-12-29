@@ -60,9 +60,9 @@ RCS needs an agent that the carriers approve. Open the **RCS** tab of the Channe
 | `SENT_DM_API_KEY` | yes | Organization API key. |
 | `CONSOLE_PASSWORD` | yes | Passphrase of the console, at least 10 characters. |
 | `SESSION_SECRET` | yes | Signs the session cookie, at least 32 characters. |
-| `SENT_DM_WEBHOOK_SECRET` | after step 3 | Signing secret of the webhook. A comma separated list accepts several secrets while one is rotated. |
+| `SENT_DM_WEBHOOK_SECRET` | after step 3 | Signing secret of the webhook. A comma separated list accepts several secrets while one is rotated. A value that is not a signing secret from Sent, such as a placeholder, is ignored with a warning, and webhooks answer `503` until a real one is set. |
 | `PUBLIC_BASE_URL` | no | The https address of the app, shown as the webhook address. Falls back to `VERCEL_PROJECT_PRODUCTION_URL` or `RENDER_EXTERNAL_URL`. |
-| `SENT_SANDBOX` | no | `true` validates requests and delivers nothing. |
+| `SENT_SANDBOX` | no | `true` validates requests and delivers nothing, `false` sends for real. Any other word stops the app at startup, so a typing mistake never means live sends. |
 | `SENT_PROFILE_ID` | no | A sender profile (UUID) of the organization. Every request carries it as `x-profile-id` and only its events are applied. |
 | `SENT_BASE_URL` | no | Another API address, such as the offline mock. Empty means the real API. |
 | `BRAND_NAME` | no | Name shown in the console, 60 characters at most. Default Harbor Coffee Roasters. |
@@ -70,7 +70,7 @@ RCS needs an agent that the carriers approve. Open the **RCS** tab of the Channe
 | `DATABASE_URL` or `POSTGRES_URL` | no | Postgres connection string. Required on Vercel. |
 | `DATABASE_POOL_MAX` | no | Connections in the pool, 1 to 50. Default 5, and 3 on Vercel. |
 | `DATABASE_PATH` | no | SQLite file when no Postgres URL is set. Default `./data/rcs-cards.db`. |
-| `TRUST_PROXY` | no | Number of proxies that append to `X-Forwarded-For`. Default none. |
+| `TRUST_PROXY` | no | Number of proxies that append to `X-Forwarded-For`, 1 or more. Default none, and 1 on Vercel. |
 | `PORT` | no | Port of the server. Default 3000. |
 
 The app checks all of them at startup and lists every problem at once. `.env.example` has the same variables.

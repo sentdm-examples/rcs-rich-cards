@@ -124,6 +124,7 @@ describe('login rate limit', () => {
     const eleventh = await call(s, '/api/session/login', { cookie: null, body: { passphrase: 'wrong 11' } });
     assert.equal(eleventh.status, 429);
     assert.equal(eleventh.body.code, 'rate_limited');
+    assert.equal(eleventh.response.headers.get('retry-after'), '600');
     const right = await call(s, '/api/session/login', { cookie: null, body: { passphrase: CONSOLE_PASSWORD } });
     assert.equal(right.status, 429);
     assert.equal(right.response.headers.get('set-cookie'), null);

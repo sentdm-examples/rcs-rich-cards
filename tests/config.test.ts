@@ -25,6 +25,7 @@ describe('defaults', () => {
       port: 3000,
       sentApiKey: 'a-test-key-for-the-config-tests',
       webhookSecrets: [],
+      ignoredWebhookSecrets: 0,
       sandbox: false,
       sentBaseUrl: '',
       demoControls: false,
@@ -62,12 +63,15 @@ describe('defaults', () => {
   test('DEMO_CONTROLS drives the offline mock, so it needs SENT_BASE_URL', () => {
     assert.ok(mentions(problemsOf({ DEMO_CONTROLS: 'true' }), 'DEMO_CONTROLS=true drives the offline mock'));
     assert.equal(load({ DEMO_CONTROLS: 'true', SENT_BASE_URL: 'http://127.0.0.1:4010' }).demoControls, true);
-    for (const off of ['false', 'TRUE', '1', '']) assert.equal(load({ DEMO_CONTROLS: off }).demoControls, false, off);
+    for (const off of ['false', 'FALSE', '0', 'no', 'off']) assert.equal(load({ DEMO_CONTROLS: off }).demoControls, false, off);
+    assert.equal(load({ DEMO_CONTROLS: 'TRUE', SENT_BASE_URL: 'http://127.0.0.1:4010' }).demoControls, true);
+    assert.ok(mentions(problemsOf({ DEMO_CONTROLS: 'maybe' }), 'DEMO_CONTROLS must be true or false, got "maybe"'));
   });
 
-  test('the sandbox is on only for the exact word true', () => {
-    for (const off of ['false', 'TRUE', 'True', '1', 'yes', '']) assert.equal(load({ SENT_SANDBOX: off }).sandbox, false, off);
-    assert.equal(load({ SENT_SANDBOX: 'true' }).sandbox, true);
+  test('the sandbox follows true or false in any case, and any other word is refused, because a misspelled word must not mean live sends', () => {
+    for (const on of ['true', 'TRUE', 'True', '1', 'yes', 'on']) assert.equal(load({ SENT_SANDBOX: on }).sandbox, true, on);
+    for (const off of ['false', 'False', '0', 'no', 'off', '', undefined]) assert.equal(load({ SENT_SANDBOX: off }).sandbox, false, String(off));
+    for (const wrong of ['ture', 'enabled', 'tru', '2']) assert.ok(mentions(problemsOf({ SENT_SANDBOX: wrong }), `SENT_SANDBOX must be true or false, got "${wrong}"`), wrong);
   });
 });
 
@@ -97,6 +101,11 @@ describe('required settings', () => {
       assert.ok(caught.message.includes(`${name} is not set`));
     }
     assert.equal(caught.message.split('\n').length, 3);
+  });
+
+  test('CONSOLE_PASSWORD of 201 characters is refused, because the sign in cuts the attempt at 200, and 200 is fine', () => {
+    assert.ok(mentions(problemsOf({ CONSOLE_PASSWORD: 'x'.repeat(201) }), 'CONSOLE_PASSWORD must be 200 characters or fewer'));
+    assert.deepEqual(problemsOf({ CONSOLE_PASSWORD: 'x'.repeat(200) }), []);
   });
 
   test('CONSOLE_PASSWORD of 9 characters is refused and 10 is fine', () => {
@@ -242,6 +251,18 @@ describe('webhook secrets', () => {
   test('none, empty, or only commas', () => {
     for (const value of [undefined, '', '  ', ',', ' , ,']) assert.deepEqual(load({ SENT_DM_WEBHOOK_SECRET: value }).webhookSecrets, [], String(value));
   });
+
+  test('a value that is not a signing secret is left out and counted, because its key would be empty or guessed', () => {
+    for (const weak of ['x', 'whsec_', 'whsec_x', '!!!', 'placeholder', 'change-me', 'pending', 'whsec_short', `${'a'.repeat(21)}`]) {
+      const config = load({ SENT_DM_WEBHOOK_SECRET: weak });
+      assert.deepEqual(config.webhookSecrets, [], weak);
+      assert.equal(config.ignoredWebhookSecrets, 1, weak);
+    }
+    const mixed = load({ SENT_DM_WEBHOOK_SECRET: `placeholder,${one}` });
+    assert.deepEqual(mixed.webhookSecrets, [one]);
+    assert.equal(mixed.ignoredWebhookSecrets, 1);
+    assert.equal(load({ SENT_DM_WEBHOOK_SECRET: 'a'.repeat(22) }).webhookSecrets.length, 1);
+  });
 });
 
 describe('TRUST_PROXY', () => {
@@ -249,20 +270,21 @@ describe('TRUST_PROXY', () => {
     for (const value of [undefined, '', 'false']) assert.equal(load({ TRUST_PROXY: value }).trustProxy, false, String(value));
   });
 
-  test('true is true', () => {
-    assert.equal(load({ TRUST_PROXY: 'true' }).trustProxy, true);
-  });
-
-  test('a whole number is a number of proxies', () => {
+  test('a whole number of 1 or more is a number of proxies, and 0 is none', () => {
     assert.equal(load({ TRUST_PROXY: '1' }).trustProxy, 1);
     assert.equal(load({ TRUST_PROXY: '2' }).trustProxy, 2);
-    assert.equal(load({ TRUST_PROXY: '0' }).trustProxy, 0);
+    assert.equal(load({ TRUST_PROXY: '0' }).trustProxy, false);
   });
 
-  test('anything else is kept as the text', () => {
-    assert.equal(load({ TRUST_PROXY: 'loopback' }).trustProxy, 'loopback');
-    assert.equal(load({ TRUST_PROXY: '10.0.0.0/8' }).trustProxy, '10.0.0.0/8');
-    assert.equal(load({ TRUST_PROXY: '-1' }).trustProxy, '-1');
+  test('anything else is refused, because the limits would silently count one address for everybody', () => {
+    for (const value of ['true', 'TRUE', 'loopback', '10.0.0.0/8', '-1', '1,2', 'abc', '1.5']) assert.ok(mentions(problemsOf({ TRUST_PROXY: value }), `TRUST_PROXY must be the number of reverse proxies`), value);
+  });
+
+  test('on Vercel, where the address is written by the host, it is 1 unless it is set', () => {
+    const on = { VERCEL: '1', DATABASE_URL: 'postgres://db.example.com/cards' };
+    assert.equal(load(on).trustProxy, 1);
+    assert.equal(load({ ...on, TRUST_PROXY: '2' }).trustProxy, 2);
+    assert.equal(load({ ...on, TRUST_PROXY: 'false' }).trustProxy, false);
   });
 });
 
@@ -277,14 +299,19 @@ describe('everything wrong at once', () => {
 
 describe('configWarnings', () => {
   test('a configuration with everything set has none', () => {
-    assert.deepEqual(configWarnings({ webhookSecrets: [fakeSecret('x'.repeat(20))], consolePassword: 'a-long-enough-passphrase', publicBaseUrl: 'https://cards.example.com' }), []);
+    assert.deepEqual(configWarnings({ webhookSecrets: [fakeSecret('x'.repeat(20))], ignoredWebhookSecrets: 0, consolePassword: 'a-long-enough-passphrase', publicBaseUrl: 'https://cards.example.com' }), []);
   });
 
   test('one for each: no webhook secret, no public address, a short passphrase', () => {
-    const warnings = configWarnings({ webhookSecrets: [], consolePassword: 'elevenchars', publicBaseUrl: '' });
+    const warnings = configWarnings({ webhookSecrets: [], ignoredWebhookSecrets: 0, consolePassword: 'elevenchars', publicBaseUrl: '' });
     assert.equal(warnings.length, 3);
     assert.match(warnings[0] as string, /SENT_DM_WEBHOOK_SECRET is not set, so webhooks are rejected with 503/);
     assert.match(warnings[1] as string, /PUBLIC_BASE_URL is not set/);
     assert.match(warnings[2] as string, /shorter than 12 characters/);
+  });
+
+  test('a value of SENT_DM_WEBHOOK_SECRET that was left out is named', () => {
+    const warnings = configWarnings({ webhookSecrets: [], ignoredWebhookSecrets: 1, consolePassword: 'a-long-enough-passphrase', publicBaseUrl: 'https://cards.example.com' });
+    assert.match(warnings[0] as string, /is not a signing secret from Sent/);
   });
 });

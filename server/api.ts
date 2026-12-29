@@ -120,7 +120,7 @@ export function createApi(deps: ApiDeps): Api {
       access: 'public',
       async handle({ req, body }) {
         const key = clientAddress(req, config.trustProxy);
-        if (limiters.login.blocked(key)) return json({ error: 'Too many attempts. Wait ten minutes and try again.', code: 'rate_limited' } satisfies ApiErrorBody, 429);
+        if (limiters.login.blocked(key)) return json({ error: 'Too many attempts. Wait ten minutes and try again.', code: 'rate_limited' } satisfies ApiErrorBody, 429, { 'retry-after': '600' });
         const attempt = typeof body.passphrase === 'string' ? body.passphrase.slice(0, 200) : '';
         limiters.login.hit(key);
         if (!(await passphrase.matches(attempt))) return json({ error: 'That passphrase is not right.', code: 'invalid_credentials' } satisfies ApiErrorBody, 401);

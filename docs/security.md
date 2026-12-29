@@ -31,8 +31,8 @@ See [how to verify webhooks](how-do-i-verify-rcs-webhooks-and-skip-duplicates.md
 - A request that changes state must come from this site: when the browser sends an `Origin`, its host must be the host of the app, or the request gets `403 bad_origin`.
 - State changing routes accept only `application/json` and answer `415` otherwise. A form post from another site cannot send that content type without a preflight.
 - Every route except config, login, logout and the session check needs a valid session, and the answer without one is `401`.
-- Rate limits count per client address: 10 login attempts in 10 minutes (a good login resets the count), 20 sends a minute, 60 reads a minute and 30 other writes a minute. A limited request answers `429` with `Retry-After`.
-- The client address is read from `X-Forwarded-For` only when `TRUST_PROXY` names how many proxies append to it, and entries further left, which the client controls, are never used.
+- Rate limits count per client address: 10 login attempts in 10 minutes (a good login resets the count), 20 sends a minute, 300 reads a minute and 60 other writes a minute. A limited request answers `429` with `Retry-After`.
+- The client address is read from `X-Forwarded-For` only when `TRUST_PROXY` names how many proxies append to it, and entries further left, which the client controls, are never used. `TRUST_PROXY` is a whole number of 1 or more, and on Vercel it is 1 unless it is set. With no count every visitor shares one address, so eleven wrong passphrases from anyone lock the sign in for ten minutes.
 - Errors from Sent are mapped to a short message and a code. The detail of an unexpected error stays in the server log and the caller gets a generic `500`.
 
 ## Sessions and the passphrase
