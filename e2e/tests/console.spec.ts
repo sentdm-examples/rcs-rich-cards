@@ -285,7 +285,7 @@ test('a review decision that is not an approval shows its status and reason, and
   await decide(id, 'sms', 'PAUSED', 'Low quality');
   await decide(id, 'mms', 'REJECTED');
   await expect(state.getByTestId('status')).toHaveText('REJECTED', within(15_000));
-  await expect(state).toContainText('No channel has approved it.');
+  await expect(state).toContainText('Sent does not send this template while it is rejected.');
   await expect(page.getByTestId('send')).toBeDisabled();
   await decide(id, 'sms', 'APPROVED');
   await expect(state).toContainText('Approved on SMS', within(15_000));
