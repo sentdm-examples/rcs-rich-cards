@@ -52,3 +52,14 @@ test('the radio buttons of a group have one size and line up, although the hints
     expect(new Set(group.boxes.map((box) => box.left)).size, `${group.legend}: the radio buttons do not line up ${JSON.stringify(group.boxes)}`).toBe(1);
   }
 });
+
+test('a chip label of wide letters wraps inside the developer tools and does not widen the page', async ({ page }) => {
+  await openConsole(page);
+  await page.getByLabel('Action 1 label', { exact: true }).fill('W'.repeat(24));
+  const tap = page.getByRole('button', { name: `Tap ${'W'.repeat(24)}` });
+  await expect(tap).toBeVisible();
+  const right = await tap.evaluate((button) => button.getBoundingClientRect().right);
+  expect(right).toBeLessThanOrEqual(390);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

@@ -46,3 +46,15 @@ test('the two previews keep the height of their own text when the window gets na
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(async () => (await heights())[0]).toBeLessThan(sms as number);
 });
+
+test('a select that has the focus shows an outline, in Safari too, where a native select takes no box shadow', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no Tab key');
+  await openConsole(page);
+  const category = page.getByLabel('Category');
+  await category.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  const outline = await category.evaluate((select) => ({ style: getComputedStyle(select).outlineStyle, width: parseFloat(getComputedStyle(select).outlineWidth) }));
+  expect(outline.style).not.toBe('none');
+  expect(outline.width).toBeGreaterThan(0);
+});
