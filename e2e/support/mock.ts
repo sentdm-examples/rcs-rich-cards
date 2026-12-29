@@ -16,3 +16,6 @@ export const clearFaults = () => post('faults', { clear: true });
 export const fault = (body: Record<string, unknown>) => post('faults', body);
 export const mockState = async () => (await (await fetch(`${MOCK_URL}/__mock/state`)).json()) as { rcs: string; messages: { id: string; phone: string; channel: string; status: string; body: string | null }[]; deliveries: { status: number; event: string }[] };
 export const mockRequests = async () => (await (await fetch(`${MOCK_URL}/__mock/requests`)).json()) as { method: string; path: string; headers: Record<string, string>; body: unknown; status: number }[];
+// The id the mock gave a template, found by its name, for the control route that posts a review decision.
+export const templateIdOf = async (name: string) => (await (await fetch(`${MOCK_URL}/__mock/state`)).json()).templates.find((template: { name: string }) => template.name === name)?.id as string;
+export const decide = (templateId: string, channel: string, status: string, reason?: string) => post('template', { templateId, channel, status, ...(reason && { reason }) });

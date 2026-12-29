@@ -104,17 +104,30 @@ async function applyConsent(ops: StoreOps, event: ConsentEvent): Promise<Outcome
 }
 
 // A template event names one leg or the whole template. A leg that is approved joins the list of channels the template can send on, and a leg that
-// is not approved leaves it.
+// is not approved leaves it. What Sent said about a decision that was not an approval is kept, by leg or for the whole template, so the console can
+// show it. A template with no approved leg left takes the status of the decision that removed the last one, and an approval of a leg or of the
+// whole template clears what was said about it.
+const DECLINED = ['REJECTED', 'PAUSED', 'DISABLED', 'REVOKED', 'DELETED', 'PENDING_DELETION'];
+
 async function applyTemplate(ops: StoreOps, event: TemplateEvent, now: Date): Promise<Outcome> {
   const current = await ops.getTemplateBySentId(event.templateId);
   if (!current) return 'ignored';
   const channels = new Set(current.channels);
-  if (event.channel) {
-    if (event.status === 'APPROVED') channels.add(event.channel);
-    else if (['REJECTED', 'PAUSED', 'DISABLED', 'REVOKED'].includes(event.status)) channels.delete(event.channel);
+  const declined = { ...current.declined };
+  const scope = event.channel ?? 'template';
+  let status = current.status;
+  if (event.status === 'APPROVED') {
+    if (event.channel) channels.add(event.channel);
+    delete declined[scope];
+    status = 'APPROVED';
+  } else if (DECLINED.includes(event.status)) {
+    if (event.channel) channels.delete(event.channel);
+    declined[scope] = { status: event.status, reason: event.reason };
+    if (event.channel === null || channels.size === 0) status = event.status;
+  } else if (event.channel === null) {
+    status = event.status;
   }
-  const status = event.channel === null || event.status === 'APPROVED' ? event.status : current.status;
-  await ops.saveTemplate({ ...current, status, channels: [...channels], updatedAt: now.toISOString() });
+  await ops.saveTemplate({ ...current, status, channels: [...channels], declined, updatedAt: now.toISOString() });
   return 'applied';
 }
 

@@ -48,8 +48,12 @@ export interface TemplateRow {
   status: string;
   channels: string[];
   simulated: boolean;
-  // True when a send may go out: the template has an approved channel, or the creation was simulated.
+  // True when a send may go out: the template has an approved channel and Sent has not stopped it, or the creation was simulated.
   ready: boolean;
+  // True when Sent has paused, disabled or deleted the template, which no approved channel changes.
+  stopped: boolean;
+  // The decisions that were not an approval, for one channel or, with a null channel, for the whole template.
+  declined: { channel: string | null; status: string; reason: string | null }[];
   sentId: string | null;
   createdAt: string;
   updatedAt: string;

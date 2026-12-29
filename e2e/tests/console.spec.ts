@@ -1,7 +1,7 @@
 import { expect, test } from '../support/test';
 import { within } from '../support/env';
 import { NO_RCS_NUMBER } from '../support/env';
-import { reply } from '../support/mock';
+import { decide, reply, templateIdOf } from '../support/mock';
 import { createApprovedTemplate, entryFor, fillRecipient, loadExample, openConsole, readyTemplate, renameTemplate, sendTo } from '../support/ui';
 
 test.describe('the composer and the previews', () => {
@@ -270,4 +270,24 @@ test('the font is fetched once and Firefox has no warning about an unused preloa
   await page.waitForTimeout(11_000);
   expect(fonts, 'the font is requested once per page').toHaveLength(1);
   expect(warnings).toEqual([]);
+});
+
+test('a review decision that is not an approval shows its status and reason, and holds the send back when no channel is left', async ({ page, phone }) => {
+  const name = `Decision ${phone}`;
+  await readyTemplate(page, 'Tasting reminder card', name);
+  const state = page.getByTestId('template-state');
+  const id = await templateIdOf(name);
+  await fillRecipient(page, phone);
+  await decide(id, 'rcs', 'REJECTED', 'The text does not match the category');
+  await expect(page.getByTestId('template-declined')).toContainText('RCS: rejected. The text does not match the category.', within(15_000));
+  await expect(state).toContainText('Approved on SMS');
+  await expect(page.getByTestId('send')).toBeEnabled();
+  await decide(id, 'sms', 'PAUSED', 'Low quality');
+  await decide(id, 'mms', 'REJECTED');
+  await expect(state.getByTestId('status')).toHaveText('REJECTED', within(15_000));
+  await expect(state).toContainText('No channel has approved it.');
+  await expect(page.getByTestId('send')).toBeDisabled();
+  await decide(id, 'sms', 'APPROVED');
+  await expect(state).toContainText('Approved on SMS', within(15_000));
+  await expect(page.getByTestId('send')).toBeEnabled();
 });

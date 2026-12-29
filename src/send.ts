@@ -17,7 +17,7 @@ import { LIMITS } from './limits.ts';
 import type { Issue, RichMessage } from './model.ts';
 import { normalizePhone } from './phone.ts';
 import type { MessageView, Sent, TemplateView } from './sent.ts';
-import type { MessageRecord, SendRecord, Store, TemplateRecord } from './store.ts';
+import { isSendable, isSendingStopped, type MessageRecord, type SendRecord, type Store, type TemplateRecord } from './store.ts';
 import { hasErrors, validate } from './validate.ts';
 
 export class ValidationFailed extends ApiError {
@@ -103,7 +103,9 @@ export function createSender(deps: SenderDeps): Sender {
     if (!record.sentId || record.simulated) return record;
     try {
       const view = await sent.getTemplate(record.sentId);
-      const next = { ...record, status: view.status, channels: view.channels, updatedAt: isoAt(now()) };
+      // What Sent says now decides: a leg it lists as approved, or a whole template status it no longer reports, is no longer declined.
+      const declined = Object.fromEntries(Object.entries(record.declined ?? {}).filter(([scope, entry]) => (scope === 'template' ? entry.status === view.status : !view.channels.includes(scope))));
+      const next = { ...record, status: view.status, channels: view.channels, declined, updatedAt: isoAt(now()) };
       await store.saveTemplate(next);
       return next;
     } catch (error) {
@@ -186,8 +188,12 @@ export function createSender(deps: SenderDeps): Sender {
       const to = normalizePhone(input.to);
       if (!to) throw new ApiError(400, 'Enter the number in international format, such as +12125550142.', { code: 'invalid_phone' });
       const template = await templateOf(input.templateId);
-      if (!template.simulated && template.channels.length === 0) {
-        throw new ApiError(409, `The template is ${template.status}. A send waits for its approval.`, { code: 'BUSINESS_005', fix: 'Refresh its status, or wait for the review.' });
+      if (!isSendable(template)) {
+        const stopped = isSendingStopped(template.status);
+        throw new ApiError(409, stopped ? `The template is ${template.status.toLowerCase().replace(/_/g, ' ')}, and Sent does not send it.` : `The template is ${template.status}. A send waits for its approval.`, {
+          code: 'BUSINESS_005',
+          fix: stopped ? 'Check its status again, or make a new template.' : 'Refresh its status, or wait for the review.',
+        });
       }
       const values = valuesFor(template.definition, input.values);
       for (const name of compose(template.definition).variables) {

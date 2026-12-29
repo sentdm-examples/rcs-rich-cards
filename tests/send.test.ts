@@ -590,6 +590,20 @@ describe('what is refused before a call', () => {
     noCalls(r);
   });
 
+  test('a paused, disabled or deleted template is a 409 BUSINESS_005 and no call, whatever channels it is approved on', async () => {
+    for (const status of ['PAUSED', 'DISABLED', 'DELETED', 'PENDING_DELETION']) {
+      const r = await rig({ template: templateRecord(reminderCard, { channels: ['sms', 'rcs'], status }) });
+      const error = await refused(r.sender.send(input()), 409, 'BUSINESS_005');
+      assert.match(error.message, new RegExp(status.toLowerCase().replace('_', ' ')));
+      noCalls(r);
+    }
+  });
+
+  test('a template whose revision was rejected can still be sent on the channels it is approved on', async () => {
+    const r = await rig({ template: templateRecord(reminderCard, { channels: ['sms'], status: 'REJECTED' }) });
+    assert.equal((await r.sender.send(input())).state, 'accepted');
+  });
+
   test('a template approved on one channel can be sent', async () => {
     const r = await rig({ template: templateRecord(reminderCard, { channels: ['sms'] }) });
     assert.equal((await r.sender.send(input())).state, 'accepted');
@@ -717,6 +731,16 @@ describe('publish', () => {
     fake.views.template.status = 'APPROVED';
     assert.deepEqual(await simulated.sender.refreshTemplate(sim.id), sim);
     await refused(sender.refreshTemplate('missing'), 404, 'template_not_found');
+  });
+
+  test('refreshTemplate drops what Sent no longer reports as declined', async () => {
+    const { sender, fake, store } = await publishRig();
+    const record = await sender.publish(reminderCard);
+    await store.saveTemplate({ ...record, status: 'PAUSED', channels: ['sms'], declined: { template: { status: 'PAUSED', reason: 'Low quality' }, rcs: { status: 'REJECTED', reason: 'Policy' }, mms: { status: 'REJECTED', reason: null } } });
+    fake.views.template.status = 'APPROVED';
+    fake.views.template.channels = ['sms', 'mms'];
+    const refreshed = await sender.refreshTemplate(record.id);
+    assert.deepEqual(refreshed.declined, { rcs: { status: 'REJECTED', reason: 'Policy' } });
   });
 });
 

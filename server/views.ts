@@ -3,7 +3,7 @@ import { type Capability, expectedRoute, type Recipient } from '../src/capabilit
 import type { ChannelMode } from '../src/compose.ts';
 import { reasonHelp } from '../src/errors.ts';
 import { isOptInText } from '../src/replies.ts';
-import type { MessageRecord, SendRecord, Store, TemplateRecord } from '../src/store.ts';
+import { isSendable, isSendingStopped, type MessageRecord, type SendRecord, type Store, type TemplateRecord } from '../src/store.ts';
 
 export const LIST_LIMIT = 100;
 
@@ -29,8 +29,6 @@ export function recipientView(phone: string, recipient: Recipient, capability: C
   };
 }
 
-export const isReady = (template: TemplateRecord): boolean => template.simulated || template.channels.length > 0;
-
 export function templateRow(template: TemplateRecord): TemplateRow {
   return {
     id: template.id,
@@ -39,7 +37,9 @@ export function templateRow(template: TemplateRecord): TemplateRow {
     status: template.status,
     channels: template.channels,
     simulated: template.simulated,
-    ready: isReady(template),
+    ready: isSendable(template),
+    stopped: isSendingStopped(template.status),
+    declined: Object.entries(template.declined ?? {}).map(([scope, entry]) => ({ channel: scope === 'template' ? null : scope, status: entry.status, reason: entry.reason })),
     sentId: template.sentId,
     createdAt: template.createdAt,
     updatedAt: template.updatedAt,

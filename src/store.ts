@@ -22,14 +22,24 @@ export interface TemplateRecord {
   payload: TemplatePayload;
   // The id Sent gave the template. A sandbox creation returns a simulated one.
   sentId: string | null;
-  // Sent's status: DRAFT, PENDING, APPROVED, REJECTED, PAUSED, DISABLED or REVOKED.
+  // Sent's status: DRAFT, PENDING, APPROVED, REJECTED, PAUSED, DISABLED, REVOKED, DELETED or PENDING_DELETION.
   status: string;
   // The channels the template is approved on, as `GET /v3/templates/{id}` lists them.
   channels: string[];
+  // What Sent said when it did not approve the template or one channel of it, by channel, or by `template` for a decision about the whole template.
+  declined?: Record<string, { status: string; reason: string | null }>;
   simulated: boolean;
   createdAt: string;
   updatedAt: string;
 }
+
+// A template in one of these states is not sent by Sent whatever channels it is approved on. A rejected revision is not among them: an earlier
+// approved revision may still send (https://docs.sent.dm/start/webhooks/event-types).
+const SENDING_STOPPED: Record<string, true> = { PAUSED: true, DISABLED: true, REVOKED: true, DELETED: true, PENDING_DELETION: true };
+export const isSendingStopped = (status: string): boolean => Object.hasOwn(SENDING_STOPPED, status);
+
+// True when a send may go out: the creation was simulated, or the template is approved on a channel and not stopped.
+export const isSendable = (template: Pick<TemplateRecord, 'simulated' | 'channels' | 'status'>): boolean => template.simulated || (template.channels.length > 0 && !isSendingStopped(template.status));
 
 export interface SendRecord {
   id: string;

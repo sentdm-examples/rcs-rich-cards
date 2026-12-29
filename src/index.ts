@@ -33,6 +33,7 @@ export { REPLAY_WINDOW_SECONDS, type SignatureHeaders, signPayload, verifySignat
 export {
   advanceStatus,
   createMemoryStore,
+  isSendable,
   type MessageRecord,
   type OptOutRecord,
   type ReplyRecord,

@@ -5,7 +5,7 @@ import type { ChargedEvent, ConsentEvent, ReceivedEvent, StatusEvent, TemplateEv
 import { reminderCard, roastsCarousel, shippedCard } from '../src/examples.ts';
 import { applyEvent, isRealChannel, observe, stubMessage } from '../src/ingest.ts';
 import type { RichMessage } from '../src/model.ts';
-import { createMemoryStore, type MessageRecord, type SendRecord, type Store, type TemplateRecord } from '../src/store.ts';
+import { createMemoryStore, isSendable, type MessageRecord, type SendRecord, type Store, type TemplateRecord } from '../src/store.ts';
 
 const PHONE = '+12125550142';
 const ACCOUNT = '7ba7b820-9dad-11d1-80b4-00c04fd430c8';
@@ -572,5 +572,44 @@ describe('applyEvent: templates', () => {
     const s = await pending();
     await applyEvent(s, templateEvent({ templateId: 'another-id', channel: 'rcs' }), NOW);
     assert.deepEqual((await s.getTemplate('tpl-reminder'))?.channels, []);
+  });
+
+  test('the last leg to be declined gives its status to the template, and the reason is kept for the console', async () => {
+    const s = await pending(['sms', 'rcs'], 'APPROVED');
+    await applyEvent(s, templateEvent({ channel: 'rcs', status: 'REJECTED', reason: 'The text does not match the category' }), NOW);
+    let record = await s.getTemplate('tpl-reminder');
+    assert.equal(record?.status, 'APPROVED');
+    assert.deepEqual(record?.declined, { rcs: { status: 'REJECTED', reason: 'The text does not match the category' } });
+    await applyEvent(s, templateEvent({ channel: 'sms', status: 'PAUSED', reason: null }), NOW);
+    record = await s.getTemplate('tpl-reminder');
+    assert.deepEqual(record?.channels, []);
+    assert.equal(record?.status, 'PAUSED');
+    assert.equal(isSendable(record as TemplateRecord), false);
+    await applyEvent(s, templateEvent({ channel: 'sms', status: 'APPROVED' }), NOW);
+    record = await s.getTemplate('tpl-reminder');
+    assert.equal(record?.status, 'APPROVED');
+    assert.deepEqual(Object.keys(record?.declined ?? {}), ['rcs']);
+    assert.equal(isSendable(record as TemplateRecord), true);
+  });
+
+  test('a paused whole template is not sendable on the legs it keeps, and is again when it recovers', async () => {
+    const s = await pending(['sms', 'rcs'], 'APPROVED');
+    await applyEvent(s, templateEvent({ channel: null, status: 'PAUSED', reason: 'Low quality' }), NOW);
+    let record = (await s.getTemplate('tpl-reminder')) as TemplateRecord;
+    assert.deepEqual(record.channels, ['sms', 'rcs']);
+    assert.deepEqual(record.declined, { template: { status: 'PAUSED', reason: 'Low quality' } });
+    assert.equal(isSendable(record), false);
+    await applyEvent(s, templateEvent({ channel: null, status: 'APPROVED' }), NOW);
+    record = (await s.getTemplate('tpl-reminder')) as TemplateRecord;
+    assert.deepEqual(record.declined, {});
+    assert.equal(isSendable(record), true);
+  });
+
+  test('a deleted template is not sendable, and a rejected whole template that keeps a leg still is', async () => {
+    const s = await pending(['sms'], 'APPROVED');
+    await applyEvent(s, templateEvent({ channel: null, status: 'REJECTED', reason: 'Policy' }), NOW);
+    assert.equal(isSendable((await s.getTemplate('tpl-reminder')) as TemplateRecord), true);
+    await applyEvent(s, templateEvent({ channel: null, status: 'DELETED' }), NOW);
+    assert.equal(isSendable((await s.getTemplate('tpl-reminder')) as TemplateRecord), false);
   });
 });

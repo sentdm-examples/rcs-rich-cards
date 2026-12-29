@@ -30,6 +30,21 @@ const MODES: { value: ChannelMode; label: string; hint: string }[] = [
   { value: 'sms', label: 'SMS only', hint: 'Pins the send to SMS and sends the readable text' },
 ];
 
+const words = (status: string) => status.toLowerCase().replace(/_/g, ' ');
+
+// One line for what a person can do with the template now.
+function templateLine(template: TemplateRow): string {
+  if (template.stopped) return `Sent does not send this template while it is ${words(template.status)}.`;
+  if (template.channels.length > 0) return `Approved on ${template.channels.map((channel) => channel.toUpperCase()).join(', ')}`;
+  return template.declined.length > 0 ? 'No channel has approved it.' : 'Waiting for review';
+}
+
+// What Sent said about a decision that was not an approval, with the channel it is about.
+function declinedLine(entry: TemplateRow['declined'][number]): string {
+  const text = `${entry.channel === null ? 'The template' : entry.channel.toUpperCase()}: ${words(entry.status)}${entry.reason ? `. ${entry.reason}` : ''}`;
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+
 export function SendPanel({ message, hasErrors, names, values, onValues, templates, sandbox, onChanged, capabilityStamp }: Props) {
   const [phone, setPhone] = useState('');
   const [mode, setMode] = useState<ChannelMode>('auto');
@@ -111,8 +126,15 @@ export function SendPanel({ message, hasErrors, names, values, onValues, templat
           {template ? (
             <>
               <p>
-                <StatusChip status={template.status} /> {template.channels.length > 0 ? <span>Approved on {template.channels.map((channel) => channel.toUpperCase()).join(', ')}</span> : <span>Waiting for review</span>}
+                <StatusChip status={template.status} /> <span>{templateLine(template)}</span>
               </p>
+              {template.declined.length > 0 && (
+                <ul className="notes-list" data-testid="template-declined">
+                  {template.declined.map((entry) => (
+                    <li key={entry.channel ?? 'template'}>{declinedLine(entry)}</li>
+                  ))}
+                </ul>
+              )}
               {!template.ready && (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void checkStatus()} disabled={refresh.pending}>
                   Check status
