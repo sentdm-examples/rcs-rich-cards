@@ -32,6 +32,9 @@ export interface Draft {
 let counter = 0;
 export const uid = (): string => `r${++counter}`;
 
+// A variable is named by what a person types, so `constructor` and `__proto__` are possible names: only an own entry is a value.
+export const ownValue = (record: Readonly<Record<string, string>>, name: string): string | undefined => (Object.hasOwn(record, name) ? record[name] : undefined);
+
 const stripAction = (action: ActionDraft): Action => {
   const { uid: _ignored, ...rest } = action;
   return rest.type === 'reply' && !rest.keyword ? { type: 'reply', label: rest.label } : (rest as Action);
@@ -52,7 +55,7 @@ export function toMessage(draft: Draft): RichMessage {
         } satisfies Carousel);
   // The variables are the ones the text uses, each with the sample the person typed.
   const names = compose(bare).variables;
-  return { ...bare, variables: Object.fromEntries(names.map((name) => [name, draft.samples[name] ?? ''])) };
+  return { ...bare, variables: Object.fromEntries(names.map((name) => [name, ownValue(draft.samples, name) ?? ''])) };
 }
 
 const withUid = (action: Action): ActionDraft => ({ ...action, uid: uid() });

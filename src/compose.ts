@@ -164,7 +164,7 @@ export interface TemplatePayload {
 function textJson(text: string, samples: Readonly<Record<string, string>>): TextJson {
   const names = variablesIn(text);
   const json: TextJson = { type: 'text', template: toSentText(text, names) };
-  if (names.length > 0) json.variables = names.map((name, id) => ({ id, name, type: 'variable', props: { variableType: 'text', sample: samples[name] ?? '' } }));
+  if (names.length > 0) json.variables = names.map((name, id) => ({ id, name, type: 'variable', props: { variableType: 'text', sample: Object.hasOwn(samples, name) ? (samples[name] as string) : '' } }));
   return json;
 }
 

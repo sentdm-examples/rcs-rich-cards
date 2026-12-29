@@ -1,7 +1,7 @@
 'use client';
 
 import { LIMITS } from '@/src/limits';
-import { type ActionDraft, blankAction, blankCard, type CardDraft, type Draft, EXAMPLE_LIST, exampleDraft } from './editor';
+import { type ActionDraft, blankAction, blankCard, type CardDraft, type Draft, EXAMPLE_LIST, exampleDraft, ownValue } from './editor';
 import { Radios, SelectField, TextArea, TextField } from './Field';
 
 interface ActionRowProps {
@@ -172,7 +172,7 @@ export function Composer({ draft, names, onChange }: Props) {
         ) : (
           <div className="row-grid">
             {names.map((name) => (
-              <TextField key={name} label={`Sample for ${name}`} value={draft.samples[name] ?? ''} onChange={(sample) => set({ samples: { ...draft.samples, [name]: sample } })} hint="Shown in the preview and to the reviewer" />
+              <TextField key={name} label={`Sample for ${name}`} value={ownValue(draft.samples, name) ?? ''} onChange={(sample) => set({ samples: { ...draft.samples, [name]: sample } })} hint="Shown in the preview and to the reviewer" />
             ))}
           </div>
         )}

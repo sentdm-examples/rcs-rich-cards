@@ -45,6 +45,7 @@ const cases: Case[] = [
   { name: 'a picture address that is not an address', start: R, act: (p) => field(p, 'Card picture address').fill('not a url'), rule: 'picture-url', severity: 'error' },
   { name: 'a picture without a description', start: R, act: (p) => field(p, 'Card picture description').fill(''), rule: 'picture-alt', severity: 'error' },
   { name: 'an empty sample value', start: R, act: (p) => field(p, 'Sample for firstName').fill(''), rule: 'variable-sample', severity: 'error' },
+  { name: 'a variable named like a property of every object', start: R, act: (p) => field(p, 'Description').fill('Hi {{constructor}} please confirm your tasting tomorrow morning at ten'), rule: 'variable-sample', severity: 'error' },
   { name: 'a variable name that starts with a digit', start: R, act: (p) => field(p, 'Description').fill('Hi {{1abc}} please confirm your tasting tomorrow morning at ten'), rule: 'variable-name', severity: 'error' },
   { name: 'two variables next to each other', start: R, act: (p) => field(p, 'Description').fill('Hi {{a}}{{b}} please confirm your tasting tomorrow morning at ten'), rule: 'rcs-adjacent', severity: 'error' },
   { name: 'a variable with no letter before it', start: R, act: (p) => field(p, 'Description').fill('{{a}} please confirm your tasting tomorrow at ten'), rule: 'rcs-letter-before', severity: 'error' },

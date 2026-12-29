@@ -371,3 +371,16 @@ describe('buildSendRequest', () => {
     assert.equal(buildSendRequest({ ...input, mode: 'auto' }).to.length, 1);
   });
 });
+
+describe('a variable named like a property of every object', () => {
+  const named = (name: string) => defineCard({ name: 'Names', title: 'Hello there', description: `Hi {{${name}}}, please confirm your tasting tomorrow at ten.`, actions: [] });
+
+  test('an undeclared one gets an empty sample in the template request, and a declared one its own', () => {
+    for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+      const [variable] = toTemplatePayload(named(name)).definition.body.rcs.variables ?? [];
+      assert.deepEqual(variable?.props, { variableType: 'text', sample: '' }, name);
+      const declared = toTemplatePayload({ ...named(name), variables: { [name]: 'Maya' } }).definition.body.rcs.variables ?? [];
+      assert.equal(declared[0]?.props.sample, 'Maya', name);
+    }
+  });
+});

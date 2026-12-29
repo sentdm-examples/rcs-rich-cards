@@ -7,7 +7,7 @@ import type { ChannelMode, RecipientView, TemplateRow } from '@/lib/client/types
 import type { RichMessage } from '@/src/model';
 import { normalizePhone } from '@/src/phone';
 import { StatusChip } from './Chips';
-import { canonical } from './editor';
+import { canonical, ownValue } from './editor';
 import { Radios, TextField } from './Field';
 import { ErrorNote } from './Feedback';
 
@@ -149,7 +149,7 @@ export function SendPanel({ message, hasErrors, names, values, onValues, templat
             <legend>Values for this send</legend>
             <div className="row-grid">
               {names.map((name) => (
-                <TextField key={name} label={`Value for ${name}`} value={values[name] ?? ''} onChange={(value) => onValues({ ...values, [name]: value })} />
+                <TextField key={name} label={`Value for ${name}`} value={ownValue(values, name) ?? ''} onChange={(value) => onValues({ ...values, [name]: value })} />
               ))}
             </div>
           </fieldset>

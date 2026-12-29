@@ -8,7 +8,7 @@ import { validate } from '@/src/validate';
 import { CapabilityPanel } from './CapabilityPanel';
 import { Composer } from './Composer';
 import { DevTools } from './DevTools';
-import { type Draft, exampleDraft, toMessage } from './editor';
+import { type Draft, exampleDraft, ownValue, toMessage } from './editor';
 import { Issues } from './Issues';
 import { Preview } from './Preview';
 import { ReplyInbox } from './ReplyInbox';
@@ -30,7 +30,7 @@ export function Console({ present }: { present: boolean }) {
   const message = useMemo(() => toMessage(draft), [draft]);
   const issues = useMemo(() => validate(message), [message]);
   const names = useMemo(() => Object.keys(message.variables ?? {}), [message]);
-  const values = useMemo(() => Object.fromEntries(names.map((name) => [name, overrides[name] ?? message.variables?.[name] ?? ''])), [names, overrides, message]);
+  const values = useMemo(() => Object.fromEntries(names.map((name) => [name, ownValue(overrides, name) ?? ownValue(message.variables ?? {}, name) ?? ''])), [names, overrides, message]);
   const hasErrors = issues.some((issue) => issue.severity === 'error');
 
   const readCapability = useCallback(async (force: boolean) => {
