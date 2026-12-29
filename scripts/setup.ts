@@ -1,4 +1,5 @@
-import { join } from 'node:path';
+import { accessSync, constants, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import SentDm from '@sentdm/sentdm';
 import { setEnvValue } from './env-file';
@@ -65,14 +66,24 @@ export async function registerWebhook(client: WebhookClient, publicUrl: string, 
     }
   }
 
-  const response = await client.webhooks.create({
-    display_name: WEBHOOK_NAME,
-    endpoint_url: endpointUrl,
-    event_types: EVENT_TYPES,
-    ...(options.inheritable ? { is_inheritable: true } : {}),
-  });
+  let response: { data?: WebhookRecord | null };
+  try {
+    response = await client.webhooks.create({
+      display_name: WEBHOOK_NAME,
+      endpoint_url: endpointUrl,
+      event_types: EVENT_TYPES,
+      ...(options.inheritable ? { is_inheritable: true } : {}),
+    });
+  } catch (err) {
+    const status = err instanceof SentDm.APIError ? err.status : undefined;
+    // No answer, or a server error: the webhook may exist. Its secret was never shown, so it has to be deleted and made again.
+    if (err instanceof SentDm.APIError && (status === undefined || status >= 500)) {
+      throw new SetupError(`${err.message} The request may have reached Sent. Run this command again: if the webhook exists it says so, and then it has to be deleted in the Sent dashboard, because its secret was not shown.`);
+    }
+    throw err;
+  }
   const created = response.data;
-  if (!created?.id || !created.signing_secret) throw new SetupError('Sent created the webhook but did not return a signing secret.');
+  if (!created?.id || !created.signing_secret) throw new SetupError('Sent created the webhook but did not return a signing secret. Delete it in the Sent dashboard and run this command again.');
   return { id: created.id, endpointUrl: created.endpoint_url ?? endpointUrl, signingSecret: created.signing_secret };
 }
 
@@ -83,14 +94,23 @@ export interface Args {
   inheritable: boolean;
 }
 
-export function parseArgs(argv: string[]): Args {
+const FLAGS = ['--write-env', '--inheritable'];
+
+export function parseArgs(argv: string[]): Args & { unknown: string[] } {
   const positional = argv.filter((arg) => !arg.startsWith('--'));
   return {
     command: positional[0],
     url: positional[1],
     writeEnv: argv.includes('--write-env'),
     inheritable: argv.includes('--inheritable'),
+    unknown: argv.filter((arg) => arg.startsWith('--') && !FLAGS.includes(arg)),
   };
+}
+
+// With --write-env the file has to be writable before the webhook is created, because Sent shows the signing secret once and a webhook whose secret was lost
+// has to be deleted and made again.
+function checkWritable(file: string): void {
+  accessSync(existsSync(file) ? file : dirname(file), constants.W_OK);
 }
 
 export const USAGE = `Usage:
@@ -113,11 +133,16 @@ export interface RunDeps {
 export async function run(argv: string[], env: Record<string, string | undefined>, deps: RunDeps = {}): Promise<number> {
   const log = deps.log ?? console.log;
   const error = deps.error ?? console.error;
-  const createClient = deps.createClient ?? ((apiKey: string) => new SentDm({ apiKey }) as unknown as WebhookClient);
+  // The SDK retries a failed request by itself, and a retried creation can make a second webhook, so it retries nothing here.
+  const createClient = deps.createClient ?? ((apiKey: string) => new SentDm({ apiKey, maxRetries: 0 }) as unknown as WebhookClient);
   // npm passes the command word "webhook" first; the address is the first argument that is not a flag.
   const args = parseArgs(argv);
   const url = args.command === 'webhook' ? args.url : args.command;
 
+  if (args.unknown.length > 0) {
+    error(`Unknown option: ${args.unknown.join(' ')}\n\n${USAGE}`);
+    return 1;
+  }
   if (!url) {
     error(USAGE);
     return 1;
@@ -128,14 +153,31 @@ export async function run(argv: string[], env: Record<string, string | undefined
     return 1;
   }
 
+  const envFile = deps.envFile ?? join(ROOT, '.env');
   try {
+    if (args.writeEnv) {
+      try {
+        checkWritable(envFile);
+      } catch {
+        throw new SetupError(`${envFile} cannot be written, so no webhook was created. Make it writable or run this command without --write-env and copy the secret by hand.`);
+      }
+    }
     const result = await registerWebhook(createClient(apiKey), url, { inheritable: args.inheritable });
+    // The secret is saved before anything else is done with it, and printed whatever happens to the file.
+    let saved = false;
+    let saveError = '';
+    if (args.writeEnv) {
+      try {
+        setEnvValue(envFile, 'SENT_DM_WEBHOOK_SECRET', result.signingSecret);
+        saved = true;
+      } catch (err) {
+        saveError = err instanceof Error ? err.message : String(err);
+      }
+    }
     log(`Webhook registered: ${result.endpointUrl}`);
     log(`It receives message, contact and template events for the organization${args.inheritable ? ' and for every sender profile' : ''}.`);
-    if (args.writeEnv) {
-      setEnvValue(deps.envFile ?? join(ROOT, '.env'), 'SENT_DM_WEBHOOK_SECRET', result.signingSecret);
-      log('The signing secret was saved to .env as SENT_DM_WEBHOOK_SECRET.');
-    }
+    if (saved) log('The signing secret was saved to .env as SENT_DM_WEBHOOK_SECRET.');
+    if (saveError) error(`The signing secret could not be saved to ${envFile}: ${saveError}. Copy it from below, because Sent does not show it again.`);
     log('');
     log('Signing secret (shown once, Sent does not show it again):');
     log(`  ${result.signingSecret}`);
@@ -143,7 +185,7 @@ export async function run(argv: string[], env: Record<string, string | undefined
     log('Put it in .env, or in your host settings, as:');
     log('  SENT_DM_WEBHOOK_SECRET=<the secret above>');
     log('Then restart the app. Without it, POST /webhooks/sent answers 503.');
-    return 0;
+    return saveError ? 1 : 0;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     error(message.split(apiKey).join('[redacted]'));

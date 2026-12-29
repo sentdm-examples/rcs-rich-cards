@@ -11,14 +11,27 @@ export function formatEnvValue(value: string): string {
   return `'${value}'`;
 }
 
-// Pure: sets `key` in the text of an env file, replacing its line or adding one at the end.
+// Pure: sets `key` in the text of an env file, replacing its line or adding one at the end. When the key is on several lines, the first one is replaced and
+// the others are removed, because a reader keeps the last (dotenv) or the first (a shell) and a stale line must not win.
 export function replaceEnvValue(current: string, key: string, value: string): string {
   if (!KEY.test(key)) throw new Error(`Invalid environment variable name: ${key}`);
   if (/[\r\n]/.test(value)) throw new Error('An environment value cannot contain a line break.');
   const line = `${key}=${value}`;
-  const pattern = new RegExp(`^${key}=.*$`, 'm');
-  const separator = current.endsWith('\n') || !current ? '' : '\n';
-  return pattern.test(current) ? current.replace(pattern, () => line) : `${current}${separator}${line}\n`;
+  const own = new RegExp(`^${key}=`);
+  if (!current.split('\n').some((entry) => own.test(entry))) {
+    const separator = current.endsWith('\n') || !current ? '' : '\n';
+    return `${current}${separator}${line}\n`;
+  }
+  let placed = false;
+  return current
+    .split('\n')
+    .flatMap((entry) => {
+      if (!own.test(entry)) return [entry];
+      if (placed) return [];
+      placed = true;
+      return [entry.endsWith('\r') ? `${line}\r` : line];
+    })
+    .join('\n');
 }
 
 export function setEnvValue(file: string, key: string, value: string) {
