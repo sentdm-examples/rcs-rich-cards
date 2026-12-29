@@ -3,7 +3,7 @@
 
 import { resolveActions } from './compose.ts';
 import type { ChargedEvent, ConsentEvent, ReceivedEvent, SentEvent, StatusEvent, TemplateEvent } from './events.ts';
-import { matchReply as match, isOptInText, isOptOutText } from './replies.ts';
+import { matchReply as match, isOptInText, isOptOutText, type ReplyMatch } from './replies.ts';
 import { advanceStatus, type MessageRecord, type StoreOps } from './store.ts';
 
 const REAL_CHANNELS = new Set(['sms', 'mms', 'whatsapp', 'rcs']);
@@ -74,10 +74,23 @@ async function applyCharge(ops: StoreOps, event: ChargedEvent): Promise<Outcome>
   return 'applied';
 }
 
+// A reply answers one of the cards recently sent to the number. A tap carries only the text of its chip, with no id of the card, so the newest accepted
+// send whose card has an action of that text is the one it answers, and a reply that matches none belongs to the newest send as free text.
+const RECENT_SENDS = 10;
+
 async function applyReceived(ops: StoreOps, event: ReceivedEvent, now: Date): Promise<Outcome> {
-  const send = await ops.latestAcceptedSendTo(event.from);
-  const template = send ? await ops.getTemplate(send.templateId) : null;
-  const found = template ? match(event.text, resolveActions(template.definition)) : null;
+  const sends = await ops.acceptedSendsTo(event.from, RECENT_SENDS);
+  let send = sends[0] ?? null;
+  let found: ReplyMatch | null = null;
+  for (const candidate of sends) {
+    const template = await ops.getTemplate(candidate.templateId);
+    const hit = template ? match(event.text, resolveActions(template.definition)) : null;
+    if (hit) {
+      send = candidate;
+      found = hit;
+      break;
+    }
+  }
   const optOut = isOptOutText(event.text);
   const inserted = await ops.insertReply({
     id: event.messageId,

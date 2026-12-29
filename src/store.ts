@@ -131,8 +131,8 @@ export interface StoreOps {
   getSend(id: string): Promise<SendRecord | null>;
   saveSend(send: SendRecord): Promise<void>;
   listSends(limit: number): Promise<SendRecord[]>;
-  // The newest accepted send to a number, which a reply from that number answers.
-  latestAcceptedSendTo(phone: string): Promise<SendRecord | null>;
+  // The newest accepted sends to a number, newest first, which a reply from that number may answer.
+  acceptedSendsTo(phone: string, limit: number): Promise<SendRecord[]>;
 
   getMessage(id: string): Promise<MessageRecord | null>;
   saveMessage(message: MessageRecord): Promise<void>;
@@ -217,9 +217,9 @@ function opsOver(tables: Tables): StoreOps {
     async listSends(limit) {
       return structuredClone(newest(tables.sends.values(), limit));
     },
-    async latestAcceptedSendTo(phone) {
+    async acceptedSendsTo(phone, limit) {
       const rows = [...tables.sends.values()].filter((send) => send.to === phone && send.state === 'accepted');
-      return structuredClone(newest(rows, 1)[0] ?? null);
+      return structuredClone(newest(rows, limit));
     },
     async getMessage(id) {
       return structuredClone(tables.messages.get(id) ?? null);

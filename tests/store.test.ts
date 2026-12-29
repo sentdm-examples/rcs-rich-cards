@@ -138,11 +138,11 @@ for (const backend of backends) {
       assert.equal(await store.getSend('nope'), null);
     });
 
-    test('a state change is what latestAcceptedSendTo reads', async () => {
+    test('a state change is what acceptedSendsTo reads', async () => {
       await store.insertSend(send('s1', 1));
-      assert.equal(await store.latestAcceptedSendTo(PHONE), null);
+      assert.deepEqual(await store.acceptedSendsTo(PHONE, 5), []);
       await store.saveSend(send('s1', 1, { state: 'accepted' }));
-      assert.equal((await store.latestAcceptedSendTo(PHONE))?.id, 's1');
+      assert.deepEqual((await store.acceptedSendsTo(PHONE, 5)).map((x) => x.id), ['s1']);
     });
 
     test('listSends: newest first, limited', async () => {
@@ -157,16 +157,17 @@ for (const backend of backends) {
       assert.deepEqual((await store.listSends(10)).map((x) => x.id), ['sc', 'sb', 'sa']);
     });
 
-    test('latestAcceptedSendTo: the newest accepted send to that number only', async () => {
+    test('acceptedSendsTo: the newest accepted sends to that number only, newest first, limited', async () => {
       await store.insertSend(send('s1', 1, { state: 'accepted' }));
       await store.insertSend(send('s2', 2, { state: 'accepted' }));
       await store.insertSend(send('s3', 3, { state: 'rejected' }));
       await store.insertSend(send('s4', 4, { state: 'uncertain' }));
       await store.insertSend(send('s5', 5, { state: 'prepared' }));
       await store.insertSend(send('s6', 6, { state: 'accepted', to: OTHER }));
-      assert.equal((await store.latestAcceptedSendTo(PHONE))?.id, 's2');
-      assert.equal((await store.latestAcceptedSendTo(OTHER))?.id, 's6');
-      assert.equal(await store.latestAcceptedSendTo('+12125550199'), null);
+      assert.deepEqual((await store.acceptedSendsTo(PHONE, 10)).map((x) => x.id), ['s2', 's1']);
+      assert.deepEqual((await store.acceptedSendsTo(PHONE, 1)).map((x) => x.id), ['s2']);
+      assert.deepEqual((await store.acceptedSendsTo(OTHER, 10)).map((x) => x.id), ['s6']);
+      assert.deepEqual(await store.acceptedSendsTo('+12125550199', 10), []);
     });
 
     test('saveMessage is an upsert', async () => {

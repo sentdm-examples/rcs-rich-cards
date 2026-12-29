@@ -377,14 +377,23 @@ describe('applyEvent: replies', () => {
     assert.equal(reply?.actionIndex, 1);
   });
 
-  test('a word that belongs to an older card does not match the newer one', async () => {
+  test('a tap answers the newest send whose card has that chip, not only the latest send', async () => {
     const s = await seeded();
     await s.insertSend(send('s1', 'tpl-reminder', 10));
     await s.insertSend(send('s2', 'tpl-roasts', 20));
-    await applyEvent(s, received('Confirm'), NOW);
-    const [reply] = await s.listReplies(10);
-    assert.equal(reply?.sendId, 's2');
-    assert.equal(reply?.actionLabel, null);
+    await applyEvent(s, received('Confirm', { messageId: 'in-a' }), NOW);
+    await applyEvent(s, received('Order Colombia', { messageId: 'in-b' }), NOW);
+    await applyEvent(s, received('Is parking free?', { messageId: 'in-c' }), NOW);
+    const byText = Object.fromEntries((await s.listReplies(10)).map((r) => [r.text, [r.sendId, r.actionLabel]]));
+    assert.deepEqual(byText, { Confirm: ['s1', 'Confirm'], 'Order Colombia': ['s2', 'Order Colombia'], 'Is parking free?': ['s2', null] });
+  });
+
+  test('a label that two recent cards share answers the newer one', async () => {
+    const s = await seeded();
+    await s.insertSend(send('s1', 'tpl-reminder', 10));
+    await s.insertSend(send('s2', 'tpl-shipped', 20));
+    await applyEvent(s, received('Reschedule'), NOW);
+    assert.equal((await s.listReplies(10))[0]?.sendId, 's2');
   });
 
   test('free text is stored, unmatched, against the send', async () => {

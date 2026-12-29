@@ -29,7 +29,7 @@ for (const text of ['Tapped: Reschedule', 'Confirm', 'later.', 'see you there'])
 
 ## 2. Receive taps through the webhook
 
-`createWebhook` applies every `message.received` event: it finds the newest accepted send to that number, matches the text against that card and stores a reply row with the action it answered. Run this against the offline mock. The mock posts signed events the way Sent does.
+`createWebhook` applies every `message.received` event: it looks at the ten newest accepted sends to that number, takes the newest one whose card has a reply action with that text or word, and stores a reply row with the action it answered. A tap carries only the text of its chip and no id of the card, so when two recent cards share a label the newer card gets the reply. A reply that matches no card is kept as free text against the newest send. Run this against the offline mock. The mock posts signed events the way Sent does.
 
 ```ts
 import { createServer } from 'node:http';

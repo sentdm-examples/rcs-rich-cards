@@ -134,8 +134,8 @@ export class SqlOps implements StoreOps {
     return parseAll<SendRecord>(await this.db.query<Row>('SELECT data FROM sends ORDER BY created_at DESC, id DESC LIMIT ?', [limit]));
   }
 
-  async latestAcceptedSendTo(phone: string): Promise<SendRecord | null> {
-    return parse<SendRecord>(await this.one<Row>("SELECT data FROM sends WHERE to_phone = ? AND state = 'accepted' ORDER BY created_at DESC, id DESC LIMIT 1", [phone]));
+  async acceptedSendsTo(phone: string, limit: number): Promise<SendRecord[]> {
+    return parseAll<SendRecord>(await this.db.query<Row>("SELECT data FROM sends WHERE to_phone = ? AND state = 'accepted' ORDER BY created_at DESC, id DESC LIMIT ?", [phone, limit]));
   }
 
   async getMessage(id: string): Promise<MessageRecord | null> {
