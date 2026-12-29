@@ -35,3 +35,14 @@ test('the presentation view loads', async ({ page }) => {
   await openConsole(page, 'present');
   await expect(page.getByTestId('devtools')).toHaveCount(0);
 });
+
+test('the two previews keep the height of their own text when the window gets narrower', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no window to resize');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openConsole(page);
+  const heights = () => page.locator('.phone-screen').evaluateAll((screens) => screens.map((screen) => Math.round(screen.getBoundingClientRect().height)));
+  const [rcs, sms] = await heights();
+  expect(rcs).toBe(sms);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await heights())[0]).toBeLessThan(sms as number);
+});

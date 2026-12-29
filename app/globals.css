@@ -221,7 +221,7 @@ legend { padding: 0; font-size: 13px; font-weight: 500; }
 /* Preview */
 .phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .phone { display: grid; grid-template-rows: auto 1fr; gap: 8px; min-width: 0; }
-.phone-screen { display: grid; align-content: start; gap: 8px; min-height: 100%; padding: 14px; border: 1px solid var(--line-strong); border-radius: 20px; background: var(--bg); }
+.phone-screen { display: grid; align-content: start; gap: 8px; padding: 14px; border: 1px solid var(--line-strong); border-radius: 20px; background: var(--bg); }
 .sender { margin: 0; color: var(--muted); font: 500 11.5px/1.4 var(--mono); }
 .bubble { display: grid; gap: 6px; max-width: 100%; padding: 10px 13px; border: 1px solid var(--line-strong); border-radius: 16px; border-bottom-left-radius: 5px; background: var(--bubble-in); }
 .msg-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
@@ -289,7 +289,7 @@ legend { padding: 0; font-size: 13px; font-weight: 500; }
 .skip-link:focus { top: 10px; }
 
 .foot-note { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; width: 100%; max-width: 1280px; margin: 0 auto; border-inline: 1px solid var(--line); }
-.foot-note a { color: var(--accent-text); }
+.foot-note a { color: var(--accent-text); padding-block: 8px; }
 .example-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 
 @media (max-width: 700px) {
