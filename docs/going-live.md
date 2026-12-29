@@ -39,7 +39,7 @@ With the app reachable over https, run this where `SENT_DM_API_KEY` is set (it r
 npm run setup:webhook -- https://your-address --write-env
 ```
 
-It creates one webhook that posts to `https://your-address/webhooks/sent` with `event_types: ["message","contact","templates"]` and an `event_filters` entry for `message` that names every message event, `charged` among them, and prints the signing secret once. Sent does not show it again, and a second webhook for the same address is not created. `--write-env` saves the secret to `.env` as `SENT_DM_WEBHOOK_SECRET`. `--inheritable` also delivers the events of every sender profile of the organization to this webhook.
+It creates one webhook that posts to `https://your-address/webhooks/sent` with `event_types: ["message","contact","templates"]` and an `event_filters` entry that names every event of the three types, `charged` among them, and prints the signing secret once. Sent does not show it again, and a second webhook for the same address is not created. `--write-env` saves the secret to `.env` as `SENT_DM_WEBHOOK_SECRET`. `--inheritable` also delivers the events of every sender profile of the organization to this webhook.
 
 Then put `SENT_DM_WEBHOOK_SECRET` in the host settings and redeploy. Until it is set, `POST /webhooks/sent` answers `503`, and the console says that no secret is set.
 

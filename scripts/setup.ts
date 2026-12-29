@@ -11,9 +11,12 @@ export const WEBHOOK_NAME = 'RCS rich cards';
 // Messages carry the statuses and the replies, contacts carry the opt outs, and templates carry the review of each channel.
 export const EVENT_TYPES = ['message', 'contact', 'templates'];
 // `message.charged` carries the price and is opt in: a webhook that subscribes to `message` with no filter never receives it (https://docs.sent.dm/start/webhooks/event-types).
-// Naming a filter for `message` delivers only the sub-types named, so every one of them is named here, and `charged` with them. contact and templates stay unfiltered.
+// Naming a filter delivers only the sub-types named, so every sub-type of the three types is named, `charged` among them, and none is left to what Sent does with a
+// type that has no filter. The names are the bare suffixes of the docs' lists of sub-type filters.
 export const MESSAGE_EVENTS = ['queued', 'routed', 'sent', 'delivered', 'read', 'failed', 'scheduled', 'cancelled', 'filtered', 'blocked', 'received', 'charged'];
-export const EVENT_FILTERS = { message: MESSAGE_EVENTS };
+export const CONTACT_EVENTS = ['opt_in', 'opt_out', 'help', 'custom_keyword'];
+export const TEMPLATE_EVENTS = ['pending', 'approved', 'rejected', 'paused', 'disabled', 'deleted', 'category_updated', 'quality_updated'];
+export const EVENT_FILTERS = { message: MESSAGE_EVENTS, contact: CONTACT_EVENTS, templates: TEMPLATE_EVENTS };
 
 type WebhookCreateParams = Parameters<SentDm['webhooks']['create']>[0];
 interface WebhookRecord {

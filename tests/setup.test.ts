@@ -92,16 +92,18 @@ describe('setup:webhook', () => {
     assert.equal(existsSync(h.envFile), false);
   });
 
-  test('the webhook names message.charged, which is opt in, with every other message event, because a filter delivers only what it names', async () => {
+  test('the webhook names message.charged, which is opt in, and every other event of its three types, because a filter delivers only what it names', async () => {
     const h = harness();
     assert.equal(await h.go(['webhook', URL_OF_APP]), 0);
     const body = h.created[0];
     assert.deepEqual(body?.event_types, ['message', 'contact', 'templates']);
     const filters = (body?.event_filters ?? {}) as Record<string, string[]>;
-    const filter = filters.message ?? [];
-    for (const name of ['queued', 'routed', 'sent', 'delivered', 'read', 'failed', 'received', 'charged']) assert.ok(filter.includes(name), name);
-    assert.ok(filter.every((name) => !name.startsWith('message.')), 'bare suffixes, as the docs ask');
-    assert.equal(Object.keys(filters).join(), 'message');
+    const message = filters.message ?? [];
+    for (const name of ['queued', 'routed', 'sent', 'delivered', 'read', 'failed', 'received', 'charged']) assert.ok(message.includes(name), name);
+    assert.deepEqual(Object.keys(filters).sort(), ['contact', 'message', 'templates'], 'a type with no filter is not left to a default');
+    for (const name of ['opt_in', 'opt_out']) assert.ok((filters.contact ?? []).includes(name), name);
+    for (const name of ['pending', 'approved', 'rejected', 'paused', 'disabled', 'deleted']) assert.ok((filters.templates ?? []).includes(name), name);
+    assert.ok(Object.values(filters).flat().every((name) => !name.includes('.')), 'bare suffixes, as the docs ask');
   });
 
   test('a creation that may have reached Sent says to look for the webhook', async () => {

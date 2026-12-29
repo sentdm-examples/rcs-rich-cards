@@ -17,7 +17,11 @@ This is the webhook body that asks for message statuses, replies and charges. `n
 ```json
 {
   "event_types": ["message", "contact", "templates"],
-  "event_filters": { "message": ["queued", "routed", "sent", "delivered", "read", "failed", "scheduled", "cancelled", "filtered", "blocked", "received", "charged"] }
+  "event_filters": {
+    "message": ["queued", "routed", "sent", "delivered", "read", "failed", "scheduled", "cancelled", "filtered", "blocked", "received", "charged"],
+    "contact": ["opt_in", "opt_out", "help", "custom_keyword"],
+    "templates": ["pending", "approved", "rejected", "paused", "disabled", "deleted", "category_updated", "quality_updated"]
+  }
 }
 ```
 
