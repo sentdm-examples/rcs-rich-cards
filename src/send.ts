@@ -97,7 +97,18 @@ export function createSender(deps: SenderDeps): Sender {
     const known = view.id ? await store.getTemplateBySentId(view.id) : null;
     if (known && known.simulated === sandbox && JSON.stringify(known.payload) === JSON.stringify(payload)) return known;
     const stamp = isoAt(now());
-    const record: TemplateRecord = { id: newId(), definition, payload, sentId: view.id || null, status: view.status, channels: view.channels, simulated: sandbox, createdAt: stamp, updatedAt: stamp };
+    const record: TemplateRecord = {
+      id: newId(),
+      definition,
+      payload,
+      sentId: view.id || null,
+      status: view.status,
+      channels: view.channels,
+      ...(view.declined && Object.keys(view.declined).length > 0 && { declined: view.declined }),
+      simulated: sandbox,
+      createdAt: stamp,
+      updatedAt: stamp,
+    };
     await store.saveTemplate(record);
     return record;
   }
@@ -108,7 +119,9 @@ export function createSender(deps: SenderDeps): Sender {
     try {
       const view = await sent.getTemplate(record.sentId);
       // What Sent says now decides: a leg it lists as approved, or a whole template status it no longer reports, is no longer declined.
-      const declined = Object.fromEntries(Object.entries(record.declined ?? {}).filter(([scope, entry]) => (scope === 'template' ? entry.status === view.status : !view.channels.includes(scope))));
+      const kept = Object.fromEntries(Object.entries(record.declined ?? {}).filter(([scope, entry]) => (scope === 'template' ? entry.status === view.status : !view.channels.includes(scope))));
+      // When Sent reports the review of each channel, it also says which channels it declined, so those replace what the events had told.
+      const declined = view.declined ? { ...Object.fromEntries(Object.entries(kept).filter(([scope]) => scope === 'template')), ...view.declined } : kept;
       const next = { ...record, status: view.status, channels: view.channels, declined, updatedAt: isoAt(now()) };
       await store.saveTemplate(next);
       return next;

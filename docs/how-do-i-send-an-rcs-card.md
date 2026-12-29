@@ -32,7 +32,7 @@ console.log(rcs.header, '|', rcs.footer, '|', rcs.chips.map((chip) => chip.label
 
 ## 2. Publish, wait for approval and send
 
-`createSender` publishes the template with `POST /v3/templates` and sends with `POST /v3/messages`. Template approval is per channel, so wait until the template lists a channel. A real review can take longer than this loop, so in an app listen for the `templates.approved` webhook instead.
+`createSender` publishes the template with `POST /v3/templates` and sends with `POST /v3/messages`. Template approval is per channel, so wait until the template lists a channel. `channels` holds the channels Sent has approved the template on, read from its review of each channel, and not every channel the text could serve. A real review can take longer than this loop, so in an app listen for the `templates.approved` webhook instead.
 
 ```ts
 import { setTimeout as sleep } from 'node:timers/promises';

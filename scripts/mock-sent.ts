@@ -64,6 +64,9 @@ export interface MockOptions {
   rcs: RcsMode;
   // How long the status events are spaced apart.
   deliveryDelayMs: number;
+  // How long the review of a template takes on SMS. RCS and MMS are decided twice as late. A real review takes a minute or more, so a longer delay shows the
+  // time in which a template exists and may not be sent.
+  reviewDelayMs: number;
   now: () => number;
 }
 
@@ -75,7 +78,10 @@ interface MockTemplate {
   category: string;
   language: string;
   status: string;
+  // The channels Sent has approved the template on. GET answers with every channel the content could serve, as Sent does, and with the review of each in `versions`.
   channels: string[];
+  // What Sent said about a channel that it did not approve, by channel.
+  legs: Record<string, { status: string; reason: string | null }>;
   variables: string[];
   definition: TemplateDefinition;
   created_at: string;
@@ -287,6 +293,7 @@ export function createMock(options: Partial<MockOptions> & { webhookSecret: stri
   const apiKey = options.apiKey ?? MOCK_API_KEY;
   const accountId = options.accountId ?? MOCK_ACCOUNT_ID;
   const spacing = options.deliveryDelayMs ?? 150;
+  const review = options.reviewDelayMs ?? spacing * 2;
   const clock = options.now ?? Date.now;
 
   const state: MockState = { rcs: options.rcs ?? 'capable', messages: [], contacts: [], templates: [], deliveries: [], requests: [] };
@@ -434,25 +441,38 @@ export function createMock(options: Partial<MockOptions> & { webhookSecret: stri
       language: str(body.language) ?? 'en_US',
       status: body.submit_for_review === true ? 'PENDING' : 'DRAFT',
       channels: [],
+      legs: {},
       variables,
       definition,
       created_at: stamp,
       updated_at: stamp,
       is_published: false,
     };
-    if (body.sandbox === true) return ok({ ...template, id, status: template.status, channels: [] }, 201, { 'x-sandbox': 'true' });
+    if (body.sandbox === true) return ok(templateData({ ...template, id, status: 'DRAFT' }), 201, { 'x-sandbox': 'true' });
     state.templates.push(template);
     if (template.status === 'PENDING') {
       emit('templates', 'templates.pending', { account_id: accountId, template_id: id, template_name: template.name, status: 'PENDING', language: template.language, category: template.category });
-      for (const channel of TEMPLATE_CHANNELS) approve(template, channel, spacing * 2);
+      for (const channel of TEMPLATE_CHANNELS) approve(template, channel, channel === 'sms' || options.reviewDelayMs === undefined ? review : review * 2);
     }
-    return ok(template, 201);
+    return ok(templateData(template), 201);
+  }
+
+  // The template as Sent answers: `channels` lists every channel the content could serve whatever its review says, and `versions[].channels` holds the review
+  // of each channel (https://docs.sent.dm/start/concepts/template-versions). Only an APPROVED leg that is live can send.
+  function templateData(template: MockTemplate) {
+    const legs = TEMPLATE_CHANNELS.map((channel) => {
+      const approved = template.channels.includes(channel);
+      const other = template.legs[channel];
+      return { channel, status: approved ? 'APPROVED' : (other?.status ?? (template.status === 'DRAFT' ? 'DRAFT' : 'PENDING')), live: approved, reason: approved ? null : (other?.reason ?? null), updated_at: template.updated_at };
+    });
+    return { ...template, legs: undefined, channels: [...TEMPLATE_CHANNELS], versions: [{ version: 1, status: template.status, submitted_at: template.status === 'DRAFT' ? null : template.created_at, channels: legs }] };
   }
 
   function approve(template: MockTemplate, channel: string, afterMs: number) {
     const timer = setTimeout(() => {
       timers.delete(timer);
       if (!template.channels.includes(channel)) template.channels.push(channel);
+      delete template.legs[channel];
       template.status = 'APPROVED';
       template.is_published = true;
       template.updated_at = microIso(clock());
@@ -675,7 +695,7 @@ export function createMock(options: Partial<MockOptions> & { webhookSecret: stri
     }
     if (family === 'templates' && method === 'GET' && id) {
       const template = state.templates.find((entry) => entry.id === id);
-      return template ? ok(template) : failure(404, 'RESOURCE_001', 'Template not found');
+      return template ? ok(templateData(template)) : failure(404, 'RESOURCE_001', 'Template not found');
     }
     if (family === 'messages' && method === 'POST' && !id) {
       const idempotency = str(req.headers['idempotency-key']);
@@ -812,8 +832,12 @@ export function createMock(options: Partial<MockOptions> & { webhookSecret: stri
       if (!template || !channel || !status) return control({ error: 'templateId, channel and status are required' }, 400);
       if (status === 'APPROVED') {
         if (!template.channels.includes(channel)) template.channels.push(channel);
+        delete template.legs[channel];
         template.status = 'APPROVED';
-      } else template.channels = template.channels.filter((entry) => entry !== channel);
+      } else {
+        template.channels = template.channels.filter((entry) => entry !== channel);
+        template.legs[channel] = { status, reason: str(body.reason) ?? null };
+      }
       emit('templates', `templates.${status.toLowerCase()}`, { account_id: accountId, template_id: template.id, template_name: template.name, status, language: template.language, category: template.category, channel, ...(str(body.reason) && { reason: str(body.reason) }) });
       return control({ ok: true });
     }
@@ -894,7 +918,12 @@ export async function main(env: Record<string, string | undefined> = process.env
   const rcs: RcsMode = env.MOCK_RCS === 'unavailable' ? 'unavailable' : 'capable';
   const webhookUrl = env.MOCK_WEBHOOK_URL ?? DEFAULT_WEBHOOK_URL;
   const webhookSecret = env.SENT_DM_WEBHOOK_SECRET ?? '';
-  const mock = await startMock({ port, webhookUrl, webhookSecret, rcs });
+  const review = env.MOCK_REVIEW_DELAY_MS === undefined ? undefined : Number(env.MOCK_REVIEW_DELAY_MS);
+  if (review !== undefined && (!Number.isInteger(review) || review < 0)) {
+    console.log('MOCK_REVIEW_DELAY_MS must be a whole number of milliseconds.');
+    return null;
+  }
+  const mock = await startMock({ port, webhookUrl, webhookSecret, rcs, ...(review !== undefined && { reviewDelayMs: review }) });
   console.log(`Mock Sent listening on ${mock.url} with RCS ${rcs}. No message reaches a phone.`);
   console.log(`Point the app at it with:\n  SENT_BASE_URL=${mock.url}\n  SENT_DM_API_KEY=${MOCK_API_KEY}`);
   console.log(`Webhooks go to ${webhookUrl}. Switch the RCS agent with: curl -X POST ${mock.url}/__mock/mode -d '{"rcs":"unavailable"}'`);

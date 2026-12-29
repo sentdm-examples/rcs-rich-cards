@@ -24,7 +24,7 @@ export interface TemplateRecord {
   sentId: string | null;
   // Sent's status: DRAFT, PENDING, APPROVED, REJECTED, PAUSED, DISABLED, REVOKED, DELETED or PENDING_DELETION.
   status: string;
-  // The channels the template is approved on, as `GET /v3/templates/{id}` lists them.
+  // The channels the template is approved on, from the review of each channel that `GET /v3/templates/{id}` reports in `versions` and from the `templates.approved` events.
   channels: string[];
   // What Sent said when it did not approve the template or one channel of it, by channel, or by `template` for a decision about the whole template.
   declined?: Record<string, { status: string; reason: string | null }>;

@@ -13,6 +13,9 @@ import { fakeSecret, serve, until } from './helpers';
 const SECRET = fakeSecret('mock-test-secret-0123456789');
 const headers = { 'x-api-key': MOCK_API_KEY, 'content-type': 'application/json' };
 
+// How many channels Sent has approved, read where Sent reports it: the review of each channel in `versions`. The `channels` list is every channel the content could serve.
+const approvedLegs = (data: { versions: { channels: { status: string; live: boolean }[] }[] }): number => data.versions[0]?.channels.filter((leg) => leg.status === 'APPROVED' && leg.live).length ?? 0;
+
 describe('checkDefinition, the second reading of the template rules', () => {
   test('the payloads of the three examples pass', () => {
     for (const message of Object.values(EXAMPLES)) {
@@ -127,7 +130,7 @@ describe('the API of the mock', () => {
     const created = await call('POST', '/v3/templates', toTemplatePayload({ ...EXAMPLES.reminder, name }), { 'idempotency-key': `key-${name}` });
     assert.equal(created.status, 201, JSON.stringify(created.json));
     const id = created.json.data.id as string;
-    await until(async () => ((await call('GET', `/v3/templates/${id}`)).json.data.channels.length === 3 ? true : null), 'approval');
+    await until(async () => (approvedLegs((await call('GET', `/v3/templates/${id}`)).json.data) === 3 ? true : null), 'approval');
     return id;
   }
 
@@ -144,6 +147,23 @@ describe('the API of the mock', () => {
     const other = await call('POST', '/v3/templates', { ...payload, name: 'Another' }, { 'idempotency-key': 'replay-1' });
     assert.equal(other.status, 422);
     assert.equal(other.json.error.code, 'CONFLICT_005');
+  });
+
+  test('a template is reported as Sent reports it: every channel in the list, the review of each channel in versions', async () => {
+    const created = await call('POST', '/v3/templates', toTemplatePayload({ ...EXAMPLES.reminder, name: 'Review shape' }), { 'idempotency-key': 'key-review-shape' });
+    const id = created.json.data.id as string;
+    assert.deepEqual(created.json.data.channels, ['sms', 'rcs', 'mms']);
+    assert.deepEqual(
+      created.json.data.versions[0].channels.map((leg: { channel: string; status: string; live: boolean }) => `${leg.channel} ${leg.status} ${leg.live}`),
+      ['sms PENDING false', 'rcs PENDING false', 'mms PENDING false'],
+    );
+    await until(async () => (approvedLegs((await call('GET', `/v3/templates/${id}`)).json.data) === 3 ? true : null), 'approval');
+    await call('POST', '/__mock/template', { templateId: id, channel: 'rcs', status: 'REJECTED', reason: 'Policy' });
+    const read = (await call('GET', `/v3/templates/${id}`)).json.data;
+    const rcs = read.versions[0].channels.find((leg: { channel: string }) => leg.channel === 'rcs');
+    assert.deepEqual({ status: rcs.status, live: rcs.live, reason: rcs.reason }, { status: 'REJECTED', live: false, reason: 'Policy' });
+    assert.equal(approvedLegs(read), 2);
+    assert.deepEqual(read.channels, ['sms', 'rcs', 'mms']);
   });
 
   test('POST /v3/messages: a replay of the same key and body returns the same message ids, another body with the key is 422', async () => {
@@ -211,7 +231,7 @@ describe('the API of the mock', () => {
       const created = await call('POST', '/v3/templates', toTemplatePayload(message, { optOutLine: false }), { 'idempotency-key': `key-${name}` });
       assert.equal(created.status, 201, JSON.stringify(created.json));
       const id = created.json.data.id as string;
-      await until(async () => ((await call('GET', `/v3/templates/${id}`)).json.data.channels.length === 3 ? true : null), 'approval');
+      await until(async () => (approvedLegs((await call('GET', `/v3/templates/${id}`)).json.data) === 3 ? true : null), 'approval');
       const before = received.length;
       await call('POST', '/v3/messages', { to: [NO_RCS_NUMBER], channel: ['sms'], template: { id, parameters: {} } }, { 'idempotency-key': `seg-${name}` });
       const event = await until(async () => received.slice(before).map((entry) => JSON.parse(entry.raw)).find((body) => body.event === 'message.charged') ?? null, 'the charge');

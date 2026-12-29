@@ -27,7 +27,11 @@ export interface SendResponse {
 export interface TemplateView {
   id: string;
   status: string;
+  // The channels the template is approved on, from the review of each channel. The `channels` list of the response is not this: it names every channel
+  // the content could serve, whatever its review says.
   channels: string[];
+  // The channels Sent did not approve and said so for, with what it said. Present when the response reports the review of each channel.
+  declined?: Record<string, { status: string; reason: string | null }>;
 }
 
 export interface MessageView {
@@ -52,6 +56,35 @@ export interface Sent {
 }
 
 const asString = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
+
+// Sent says whether a channel can send in `versions[].channels[]`: `{ channel, status, live, reason }` for each channel of each revision
+// (https://docs.sent.dm/start/concepts/template-versions). The top level `channels` list cannot say it: on the account this was tried against, a template that
+// SMS approved, WhatsApp rejected and RCS never reviewed listed all four. A channel can send when one of its legs is APPROVED and live, and it is declined when
+// no leg is and its newest leg was rejected, paused, disabled or revoked. A response with no review of the channels is read from its `channels` list.
+const DECLINED_LEGS = ['REJECTED', 'PAUSED', 'DISABLED', 'REVOKED'];
+function reviewOfLegs(template: unknown): { channels: string[]; declined: Record<string, { status: string; reason: string | null }> } | null {
+  const versions = (template as { versions?: unknown } | null | undefined)?.versions;
+  if (!Array.isArray(versions)) return null;
+  const approved: string[] = [];
+  const newest = new Map<string, { status: string; reason: string | null }>();
+  let seen = false;
+  for (const version of versions) {
+    const legs = (version as { channels?: unknown } | null)?.channels;
+    if (!Array.isArray(legs)) continue;
+    for (const leg of legs as { channel?: unknown; status?: unknown; live?: unknown; reason?: unknown }[]) {
+      const channel = asString(leg?.channel)?.toLowerCase();
+      const status = asString(leg?.status)?.toUpperCase();
+      if (!channel || !status) continue;
+      seen = true;
+      if (status === 'APPROVED' && leg.live !== false && !approved.includes(channel)) approved.push(channel);
+      if (!newest.has(channel)) newest.set(channel, { status, reason: asString(leg.reason) });
+    }
+  }
+  if (!seen) return null;
+  const declined: Record<string, { status: string; reason: string | null }> = {};
+  for (const [channel, leg] of newest) if (!approved.includes(channel) && DECLINED_LEGS.includes(leg.status)) declined[channel] = leg;
+  return { channels: approved, declined };
+}
 
 // The SDK's error classes, mapped to one error with what the callers need to decide: whether to wait, whether to stop, whether the outcome is unknown.
 export function toSentError(error: unknown): SentApiError {
@@ -89,11 +122,11 @@ export function createSent(client: SentDm, options: SentOptions = {}): Sent {
     }
   }
 
-  const viewOfTemplate = (template: { id?: string | null; status?: string | null; channels?: string[] | null } | null | undefined, fallbackId: string): TemplateView => ({
-    id: template?.id ?? fallbackId,
-    status: (template?.status ?? 'DRAFT').toUpperCase(),
-    channels: (template?.channels ?? []).map((channel) => channel.toLowerCase()),
-  });
+  const viewOfTemplate = (template: { id?: string | null; status?: string | null; channels?: string[] | null } | null | undefined, fallbackId: string): TemplateView => {
+    const status = (template?.status ?? 'DRAFT').toUpperCase();
+    const reviewed = reviewOfLegs(template);
+    return { id: template?.id ?? fallbackId, status, ...(reviewed ?? { channels: (template?.channels ?? []).map((channel) => channel.toLowerCase()) }) };
+  };
 
   return {
     me: () =>
