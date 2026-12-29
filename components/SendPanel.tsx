@@ -36,6 +36,8 @@ const words = (status: string) => status.toLowerCase().replace(/_/g, ' ');
 function templateLine(template: TemplateRow): string {
   if (template.stopped) return `Sent does not send this template while it is ${words(template.status)}.`;
   if (template.channels.length > 0) return `Approved on ${template.channels.map((channel) => channel.toUpperCase()).join(', ')}`;
+  // Sent can approve a template as a whole, with no channel named, so the status is the only word of it.
+  if (template.ready) return 'Approved by Sent';
   return template.declined.length > 0 ? 'No channel has approved it.' : 'Waiting for review';
 }
 
