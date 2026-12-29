@@ -12,6 +12,8 @@ Steps to run this console against a real Sent account. The order matters in one 
 
 Set `PUBLIC_BASE_URL` to the https address of the app unless the host provides it (Vercel and Render do, and a value you set wins, which is how a custom domain is used).
 
+The packages of the console (Next.js, React, `pg`) are development dependencies of this package, so that installing the library in another project does not pull them in. The build needs them, so a host has to install the development dependencies before `npm run build`, which Vercel, Render and the Dockerfile do. A host that sets `NODE_ENV=production` before `npm ci` has to install them too, for example with `npm ci --include=dev`.
+
 ### Vercel
 
 Vercel keeps no files between requests, so a Postgres database is required. Add one in the Storage tab of the project, which sets `POSTGRES_URL` (or set `DATABASE_URL`), then add the variables of the table below. `vercel.json` selects the Next.js framework. The app refuses to start on Vercel without a database and says so in the log.

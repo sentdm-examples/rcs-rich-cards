@@ -43,7 +43,7 @@ Install the library from this repository, then define one card and send it.
 npm install rcs-rich-cards@github:sentdm-examples/rcs-rich-cards
 ```
 
-The build runs on install. To use a clone instead, run `npm ci` in the clone and then `npm install ../rcs-rich-cards @sentdm/sentdm` in your project, with the path of the clone. The library has no Next.js code and no database: `createMemoryStore` is enough for a script, and the `Store` interface is small if you want your own.
+The build runs on install, and the library brings only `libphonenumber-js`: the Sent SDK is a peer dependency, so your project and the library share one copy of it. To use a clone instead, run `npm ci` in the clone, then in your project run `npm config set install-links true --location=project` and `npm install ../rcs-rich-cards`, with the path of the clone. The project then holds a copy of the library and not a link to the clone. The library has no Next.js code and no database: `createMemoryStore` is enough for a script, and the `Store` interface is small if you want your own.
 
 ```ts
 import SentDm from '@sentdm/sentdm';
@@ -119,7 +119,9 @@ Four steps start the console and a mock of Sent, with no account.
 3. `npm run demo`
 4. Open the address it prints and sign in with the passphrase it prints.
 
-Requires Node.js 22.13 or later. `npm run demo` needs no account, no key and no `.env`, and it sends nothing: the mock of Sent plays Sent and the phone. The library, the Sent SDK it calls, the signed webhooks and the console are the real code. For a real account, copy `.env.example` to `.env`, set the key and the passphrase, create the webhook with `npm run setup:webhook -- https://your-address --write-env`, and follow [going live](docs/going-live.md).
+Requires Node.js 22.13 or later. `npm run demo` needs no account, no key and no `.env`, and it sends nothing: the mock of Sent plays Sent and the phone. The library, the Sent SDK it calls, the signed webhooks and the console are the real code.
+
+For a real account, copy `.env.example` to `.env` and set `SENT_DM_API_KEY`, `CONSOLE_PASSWORD` and `SESSION_SECRET` (make one with `openssl rand -base64 48`). Leave `SENT_SANDBOX=true` at first. Run `npm run dev`, or `npm run build` and then `npm start`, open http://localhost:3000 and sign in with your passphrase. Sent posts statuses and replies to a public address, so create the webhook for yours with `npm run setup:webhook -- https://your-address --write-env`, and follow [going live](docs/going-live.md).
 
 ## Demo
 

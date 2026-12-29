@@ -68,23 +68,26 @@
     "prepare": "tsc -p tsconfig.lib.json"
   },
   "dependencies": {
-    "@sentdm/sentdm": "^0.57.0",
-    "libphonenumber-js": "^1.12.0",
-    "next": "^16.4.6",
-    "pg": "^8.23.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "server-only": "^0.0.1"
+    "libphonenumber-js": "^1.12.0"
+  },
+  "peerDependencies": {
+    "@sentdm/sentdm": ">=0.57.0 <1.0.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.6.9",
     "@playwright/test": "^1.66.1",
+    "@sentdm/sentdm": "^0.57.0",
     "@types/node": "^22.13.0",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "next": "^16.4.6",
     "opentype.js": "^2.0.2",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
     "tsx": "^4.19.0",
     "typescript": "^7.1.2",
     "yaml": "^2.9.1"

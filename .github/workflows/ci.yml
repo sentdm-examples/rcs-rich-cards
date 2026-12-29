@@ -71,8 +71,20 @@ jobs:
           mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
           npm init -y > /dev/null
           npm pkg set type=module > /dev/null
-          npm install "$RUNNER_TEMP"/rcs-rich-cards-*.tgz tsx
+          npm install "$RUNNER_TEMP"/rcs-rich-cards-*.tgz tsx typescript @types/node
           cp "$GITHUB_WORKSPACE/scripts/readme-snippet.ts" snippet.ts
+          npx tsc --noEmit --strict --target es2023 --module nodenext --moduleResolution nodenext --types node snippet.ts
+          SENT_BASE_URL=http://127.0.0.1:4010 SENT_DM_API_KEY=mock-api-key-for-the-offline-demo SENT_SANDBOX=true npx tsx snippet.ts
+          # The clone route of the README: a copy of the library, sharing the Sent SDK of the project.
+          mkdir "$RUNNER_TEMP/app2" && cd "$RUNNER_TEMP/app2"
+          npm init -y > /dev/null
+          npm pkg set type=module > /dev/null
+          npm config set install-links true --location=project
+          npm install "$GITHUB_WORKSPACE"
+          npm install --save-dev tsx typescript @types/node
+          cp "$GITHUB_WORKSPACE/scripts/readme-snippet.ts" snippet.ts
+          npx tsc --noEmit --strict --target es2023 --module nodenext --moduleResolution nodenext --types node snippet.ts
+          [ "$(npm ls @sentdm/sentdm --all --parseable | grep -c '/node_modules/@sentdm/sentdm$')" = 1 ]
           SENT_BASE_URL=http://127.0.0.1:4010 SENT_DM_API_KEY=mock-api-key-for-the-offline-demo SENT_SANDBOX=true npx tsx snippet.ts
           kill "$(cat "$GITHUB_WORKSPACE/mock.pid")" || true
       - name: npm run demo
