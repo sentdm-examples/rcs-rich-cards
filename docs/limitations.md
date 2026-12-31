@@ -14,7 +14,7 @@ These are facts about the Sent product and the RCS channel that shape what a car
 - Template approval is per channel. A template approved for SMS is not usable on RCS until it is approved there.
 - A pinned channel never falls back to another channel. A `channel` list is a broadcast: each entry creates a separate message for each recipient.
 - A free-form send (`text` instead of `template`) needs an open conversation with the contact on SMS, on RCS and with automatic routing.
-- A long SMS fallback is split into segments, and each segment is billed as a message. A text with a character outside GSM-7 is sent as Unicode and fits 70 characters in a segment.
+- A long SMS fallback is split into segments, and each segment is billed as a message. A character outside GSM-7 switches the whole text to Unicode. One segment holds 70 UTF-16 units. Longer texts fit up to 67 units per segment. An emoji such as 😀 takes two units and stays in one segment, so 67 of them need three segments.
 - A template header holds at most 60 characters and one variable, a footer holds at most 60 characters and no variable, the SMS body at most 1024 characters and the RCS body at most 3072 characters.
 - At most 10 buttons per template, of which 2 can be links and 1 a call. Only the first four are chips.
 - The body of a message webhook is cut at 3072 characters.

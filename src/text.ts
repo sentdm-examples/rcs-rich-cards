@@ -77,28 +77,25 @@ export interface SmsLength {
 export function smsLength(text: string): SmsLength {
   const chars = [...text];
   const gsm = chars.every((char) => GSM_BASIC.has(char) || GSM_EXTENSION.has(char));
-  if (!gsm) {
-    const units = text.length;
-    if (units === 0) return { encoding: 'UCS-2', units, segments: 0, perSegment: LIMITS.smsUcs2Single };
-    const single = units <= LIMITS.smsUcs2Single;
-    return { encoding: 'UCS-2', units, segments: single ? 1 : Math.ceil(units / LIMITS.smsUcs2Segment), perSegment: single ? LIMITS.smsUcs2Single : LIMITS.smsUcs2Segment };
-  }
-  const cost = (char: string) => (GSM_EXTENSION.has(char) ? 2 : 1);
-  const units = chars.reduce((sum, char) => sum + cost(char), 0);
-  if (units === 0) return { encoding: 'GSM-7', units, segments: 0, perSegment: LIMITS.smsGsmSingle };
-  if (units <= LIMITS.smsGsmSingle) return { encoding: 'GSM-7', units, segments: 1, perSegment: LIMITS.smsGsmSingle };
-  // An extension character is an escape and a character, and cannot be split across a segment boundary.
+  const encoding = gsm ? 'GSM-7' : 'UCS-2';
+  const cost = (char: string) => (gsm ? (GSM_EXTENSION.has(char) ? 2 : 1) : char.length);
+  const units = gsm ? chars.reduce((sum, char) => sum + cost(char), 0) : text.length;
+  const single = gsm ? LIMITS.smsGsmSingle : LIMITS.smsUcs2Single;
+  if (units <= single) return { encoding, units, segments: units === 0 ? 0 : 1, perSegment: single };
+
+  // Keep a GSM extension character or a UTF-16 surrogate pair in one segment.
+  const perSegment = gsm ? LIMITS.smsGsmSegment : LIMITS.smsUcs2Segment;
   let segments = 1;
   let filled = 0;
   for (const char of chars) {
     const need = cost(char);
-    if (filled + need > LIMITS.smsGsmSegment) {
+    if (filled + need > perSegment) {
       segments += 1;
       filled = 0;
     }
     filled += need;
   }
-  return { encoding: 'GSM-7', units, segments, perSegment: LIMITS.smsGsmSegment };
+  return { encoding, units, segments, perSegment };
 }
 
 // Text that came from a person or from Sent is stored and shown as text. Only characters that are never visible or that reorder what is

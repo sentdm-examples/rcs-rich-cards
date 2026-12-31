@@ -75,6 +75,22 @@ describe('smsLength, UCS-2', () => {
     assert.equal(smsLength('\u{1F600}' + a(69)).segments, 2);
   });
 
+  test('the single segment limit counts both units of each emoji', () => {
+    const emoji = '\u{1F600}';
+    assert.deepEqual(smsLength(emoji.repeat(35)), { encoding: 'UCS-2', units: 70, segments: 1, perSegment: 70 });
+    assert.deepEqual(smsLength(emoji.repeat(36)), { encoding: 'UCS-2', units: 72, segments: 2, perSegment: 67 });
+  });
+
+  test('67 emoji fill two segments of 33 and need a third for the last one', () => {
+    assert.deepEqual(smsLength('\u{1F600}'.repeat(67)), { encoding: 'UCS-2', units: 134, segments: 3, perSegment: 67 });
+  });
+
+  test('a surrogate pair moves to the next segment when only one unit is left', () => {
+    const emoji = '\u{1F600}';
+    assert.equal(smsLength(a(65) + emoji + a(67)).segments, 2);
+    assert.equal(smsLength(a(66) + emoji + a(66)).segments, 3);
+  });
+
   test('curly quotes, dashes and the ellipsis are not GSM-7', () => {
     for (const char of ['\u201C', '\u2019', '\u2013', '\u2014', '\u2026', '\u2122']) assert.equal(smsLength(`Hi ${char}`).encoding, 'UCS-2', char);
   });
