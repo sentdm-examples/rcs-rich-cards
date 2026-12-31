@@ -172,6 +172,9 @@ describe('PUBLIC_BASE_URL', () => {
     assert.equal(load({ PUBLIC_BASE_URL: 'https://cards.example.com/' }).publicBaseUrl, 'https://cards.example.com');
     assert.equal(load({ PUBLIC_BASE_URL: 'https://cards.example.com/app//' }).publicBaseUrl, 'https://cards.example.com/app');
     assert.equal(load({ PUBLIC_BASE_URL: 'https://CARDS.example.com:8443' }).publicBaseUrl, 'https://cards.example.com:8443');
+    assert.equal(load({ PUBLIC_BASE_URL: 'https://cards.example.com/webhooks/sent' }).publicBaseUrl, 'https://cards.example.com');
+    assert.equal(load({ PUBLIC_BASE_URL: 'https://cards.example.com/app/webhooks/sent/' }).publicBaseUrl, 'https://cards.example.com/app');
+    assert.equal(webhookUrlFor(load({ PUBLIC_BASE_URL: 'https://cards.example.com/webhooks/sent' }).publicBaseUrl), 'https://cards.example.com/webhooks/sent');
   });
 
   test('http is accepted for localhost only', () => {

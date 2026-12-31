@@ -55,6 +55,8 @@ export function configWarnings(config: Pick<Config, 'webhookSecrets' | 'ignoredW
 const PUBLIC_BASE_URL_HINT =
   'PUBLIC_BASE_URL must be an https:// address such as https://cards.example.com, without credentials, query or fragment. http:// is accepted only for localhost';
 
+const WEBHOOK_PATH = '/webhooks/sent';
+
 function parsePublicBaseUrl(raw: string | undefined, problems: string[]): string {
   if (raw === undefined) return '';
   let url: URL;
@@ -70,10 +72,12 @@ function parsePublicBaseUrl(raw: string | undefined, problems: string[]): string
     problems.push(PUBLIC_BASE_URL_HINT);
     return '';
   }
-  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+  const path = url.pathname.replace(/\/+$/, '');
+  const base = path.endsWith(WEBHOOK_PATH) ? path.slice(0, -WEBHOOK_PATH.length) : path;
+  return `${url.origin}${base}`;
 }
 
-export const webhookUrlFor = (publicBaseUrl: string): string => `${publicBaseUrl}/webhooks/sent`;
+export const webhookUrlFor = (publicBaseUrl: string): string => `${publicBaseUrl}${WEBHOOK_PATH}`;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const problems: string[] = [];
